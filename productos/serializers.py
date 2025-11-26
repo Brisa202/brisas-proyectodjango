@@ -71,6 +71,18 @@ class ProductoSerializer(serializers.ModelSerializer):
 
         return value
 
+    def validate_activo(self, value):
+        """Impide desactivar si tiene reservas activas"""
+        # Solo validar cuando se intenta desactivar (activo=False)
+        if not value and self.instance:
+            stock_reservado = self.get_stock_reservado(self.instance)
+            if stock_reservado > 0:
+                raise serializers.ValidationError(
+                    f"No se puede desactivar este producto porque tiene {stock_reservado} "
+                    f"unidades reservadas en pedidos o alquileres activos."
+                )
+        return value
+
     def create(self, validated_data):
         """Crea el producto y valida con clean()"""
         producto = Producto(**validated_data)

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "../api/axios";
 import Layout from "../components/Layout";
-import EventBus from "./utils/EventBus";  // ← 🔥 IMPORTAR EVENTBUS
+import EventBus from "./utils/EventBus";
 import { 
   ArrowLeft, 
   Calendar,
@@ -17,18 +17,17 @@ import {
   Building2,
   MessageCircle,
   Info,
+  X,
   AlertTriangle
 } from 'lucide-react';
 
-// 🔥 Función para emitir eventos cuando se registra un pago
+// Función para emitir eventos cuando se registra un pago
 const emitPagoRegistrado = (alquilerId, pedidoId) => {
-  // Emitir evento para alquileres
   window.dispatchEvent(new CustomEvent('pago-registrado', { 
     detail: { alquilerId } 
   }));
   console.log('📢 Evento "pago-registrado" emitido para alquiler #', alquilerId);
   
-  // ✨ NUEVO: Emitir evento para pedidos usando EventBus
   if (pedidoId) {
     EventBus.emit('pago:registered', { pedidoId });
     console.log('📢 Evento "pago:registered" emitido para pedido #', pedidoId);
@@ -62,6 +61,180 @@ const CUENTAS_BANCARIAS = [
 ];
 
 const WHATSAPP_NUMBER = "543875130659";
+
+function SelectAlquilerConBusqueda({ 
+  alquileresOptions, 
+  value, 
+  onChange, 
+  disabled 
+}) {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [isOpen, setIsOpen] = useState(false);
+
+  const alquileresFiltrados = alquileresOptions.filter(alq => {
+    const cliente = alq.cliente_nombre || alq.cliente_fk?.nombre || alq.cliente?.nombre || '';
+    const searchLower = searchTerm.toLowerCase();
+    
+    return (
+      alq.id.toString().includes(searchLower) ||
+      cliente.toLowerCase().includes(searchLower)
+    );
+  });
+
+  const alquilerSeleccionado = alquileresOptions.find(a => a.id.toString() === value);
+
+  const handleSelect = (alquilerId) => {
+    onChange({ target: { value: alquilerId } });
+    setIsOpen(false);
+    setSearchTerm('');
+  };
+
+  const handleClear = () => {
+    onChange({ target: { value: '' } });
+    setSearchTerm('');
+  };
+
+  return (
+    <div style={{ position: 'relative' }}>
+      <div style={{ position: 'relative' }}>
+        <Calendar size={18} style={{
+          position: 'absolute',
+          left: 12,
+          top: '50%',
+          transform: 'translateY(-50%)',
+          color: '#94a3b8',
+          pointerEvents: 'none',
+          zIndex: 2
+        }} />
+        
+        <input
+          type="text"
+          value={isOpen ? searchTerm : (alquilerSeleccionado ? `ALQ-#${alquilerSeleccionado.id} · ${alquilerSeleccionado.cliente_nombre || 'Sin cliente'}` : '')}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          onFocus={() => setIsOpen(true)}
+          placeholder="Buscar por ID o cliente..."
+          disabled={disabled}
+          style={{
+            width: '100%',
+            padding: '12px 42px 12px 42px',
+            fontSize: 14,
+            fontWeight: 500,
+            color: '#1e293b',
+            border: '2px solid #e2e8f0',
+            borderRadius: 8,
+            background: 'white',
+            cursor: disabled ? 'not-allowed' : 'text',
+            transition: 'all 0.2s'
+          }}
+        />
+
+        {value && !isOpen && (
+          <button
+            type="button"
+            onClick={handleClear}
+            style={{
+              position: 'absolute',
+              right: 12,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              background: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+              padding: 4,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#94a3b8'
+            }}
+          >
+            <X size={16} />
+          </button>
+        )}
+      </div>
+
+      {isOpen && (
+        <>
+          <div 
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 10
+            }}
+            onClick={() => {
+              setIsOpen(false);
+              setSearchTerm('');
+            }}
+          />
+
+          <div style={{
+            position: 'absolute',
+            top: 'calc(100% + 8px)',
+            left: 0,
+            right: 0,
+            maxHeight: 300,
+            overflowY: 'auto',
+            background: 'white',
+            border: '2px solid #e2e8f0',
+            borderRadius: 8,
+            boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
+            zIndex: 20
+          }}>
+            {alquileresFiltrados.length === 0 ? (
+              <div style={{
+                padding: 16,
+                textAlign: 'center',
+                color: '#94a3b8',
+                fontSize: 14
+              }}>
+                No se encontraron alquileres
+              </div>
+            ) : (
+              alquileresFiltrados.map(alq => {
+                const cliente = alq.cliente_nombre || alq.cliente_fk?.nombre || alq.cliente?.nombre || 'Sin cliente';
+                const isSelected = alq.id.toString() === value;
+                
+                return (
+                  <button
+                    key={alq.id}
+                    type="button"
+                    onClick={() => handleSelect(alq.id.toString())}
+                    style={{
+                      width: '100%',
+                      padding: '12px 16px',
+                      textAlign: 'left',
+                      background: isSelected ? '#f1f5f9' : 'white',
+                      border: 'none',
+                      borderBottom: '1px solid #e2e8f0',
+                      cursor: 'pointer',
+                      transition: 'background 0.2s'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
+                    onMouseLeave={(e) => e.currentTarget.style.background = isSelected ? '#f1f5f9' : 'white'}
+                  >
+                    <div style={{
+                      fontSize: 14,
+                      fontWeight: 600,
+                      color: '#1e293b',
+                      marginBottom: 2
+                    }}>
+                      {`ALQ-#${alq.id}`}
+                    </div>
+                    <div style={{
+                      fontSize: 13,
+                      color: '#64748b'
+                    }}>
+                      {cliente}
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 function PagoForm() {
   const navigate = useNavigate();
@@ -134,7 +307,7 @@ function PagoForm() {
 
   async function cargarEstadoPagos(alquilerId) {
     try {
-      const res = await axios.get(`/api/pagos/`, {
+      const res = await axios.get('/api/pagos/', {
         params: { alquiler: alquilerId }
       });
 
@@ -158,7 +331,6 @@ function PagoForm() {
       };
     }
   }
-
   async function handleAlquilerChange(e) {
     const alquilerId = e.target.value;
     setForm((prev) => ({ ...prev, alquiler: alquilerId, monto: "" }));
@@ -188,7 +360,7 @@ function PagoForm() {
       
       console.log("📊 Datos del alquiler:", {
         id: alq.id,
-        pedido_id: alq.pedido_id,  // ← 🔥 NUEVO
+        pedido_id: alq.pedido_id,
         monto_total: alq.monto_total,
         total_pagos: totalPagado,
         saldo_pendiente: saldoPendiente,
@@ -243,13 +415,13 @@ function PagoForm() {
       setForm((prev) => ({ ...prev, monto: Math.max(0, saldoPendiente).toString() }));
     } else if (tipo === "GARANTIA") {
       if (estadoPagos.garantiaCobrada) {
-        setAdvertencia("⚠️ La garantía ya fue cobrada anteriormente");
+        setAdvertencia("⚠ La garantía ya fue cobrada anteriormente");
         setForm((prev) => ({ ...prev, monto: "" }));
       } else if (estadoPagos.garantiaDevuelta) {
-        setAdvertencia("⚠️ La garantía ya fue devuelta, no se puede cobrar");
+        setAdvertencia("⚠ La garantía ya fue devuelta, no se puede cobrar");
         setForm((prev) => ({ ...prev, monto: "" }));
       } else if (estadoPagos.garantiaAplicada) {
-        setAdvertencia("⚠️ La garantía ya fue aplicada, no se puede cobrar");
+        setAdvertencia("⚠ La garantía ya fue aplicada, no se puede cobrar");
         setForm((prev) => ({ ...prev, monto: "" }));
       } else {
         setForm((prev) => ({ 
@@ -259,26 +431,26 @@ function PagoForm() {
       }
     } else if (tipo === "DEVOLUCION_GARANTIA") {
       if (!estadoPagos.garantiaCobrada) {
-        setAdvertencia("⚠️ No se ha cobrado la garantía todavía");
+        setAdvertencia("⚠ No se ha cobrado la garantía todavía");
         setForm((prev) => ({ ...prev, monto: "" }));
       } else if (estadoPagos.garantiaAplicada) {
-        setAdvertencia("⚠️ La garantía ya fue aplicada a daños, no se puede devolver");
+        setAdvertencia("⚠ La garantía ya fue aplicada a daños, no se puede devolver");
         setForm((prev) => ({ ...prev, monto: "" }));
       } else if (estadoPagos.garantiaDevuelta) {
-        setAdvertencia("⚠️ La garantía ya fue devuelta anteriormente");
+        setAdvertencia("⚠ La garantía ya fue devuelta anteriormente");
         setForm((prev) => ({ ...prev, monto: "" }));
       } else {
         setForm((prev) => ({ ...prev, monto: (alquilerSeleccionado.garantia_monto || "").toString() }));
       }
     } else if (tipo === "APLICACION_GARANTIA") {
       if (!estadoPagos.garantiaCobrada) {
-        setAdvertencia("⚠️ No se ha cobrado la garantía todavía");
+        setAdvertencia("⚠ No se ha cobrado la garantía todavía");
         setForm((prev) => ({ ...prev, monto: "" }));
       } else if (estadoPagos.garantiaDevuelta) {
-        setAdvertencia("⚠️ La garantía ya fue devuelta, no se puede aplicar");
+        setAdvertencia("⚠ La garantía ya fue devuelta, no se puede aplicar");
         setForm((prev) => ({ ...prev, monto: "" }));
       } else if (estadoPagos.garantiaAplicada) {
-        setAdvertencia("⚠️ La garantía ya fue aplicada anteriormente");
+        setAdvertencia("⚠ La garantía ya fue aplicada anteriormente");
         setForm((prev) => ({ ...prev, monto: "" }));
       } else {
         setForm((prev) => ({ ...prev, monto: "" }));
@@ -378,14 +550,14 @@ function PagoForm() {
       const response = await axios.post("/api/pagos/", payload);
       console.log("✅ Pago registrado:", response.data);
       
-      // 🔥 Recargar los datos actualizados del alquiler
+      // Recargar los datos actualizados del alquiler
       if (form.alquiler) {
         const resAlquiler = await axios.get(`/api/alquileres/${form.alquiler}/`);
         const alqActualizado = resAlquiler.data;
         
         console.log("📊 Alquiler actualizado:", {
           id: alqActualizado.id,
-          pedido_id: alqActualizado.pedido_id,  // ← 🔥 NUEVO
+          pedido_id: alqActualizado.pedido_id,
           monto_total: alqActualizado.monto_total,
           total_pagos: alqActualizado.total_pagos,
           saldo_pendiente: alqActualizado.saldo_pendiente
@@ -410,7 +582,7 @@ function PagoForm() {
 
         setSuccessMessage(`✅ Pago de $${Number(payload.monto).toLocaleString("es-AR")} registrado exitosamente`);
         
-        // 🔥 EMITIR EVENTOS para que Rentals.jsx y OrderDetail.jsx recarguen
+        // EMITIR EVENTOS para que Rentals.jsx y OrderDetail.jsx recarguen
         const pedidoId = alqActualizado.pedido_id;
         emitPagoRegistrado(form.alquiler, pedidoId);
         
@@ -430,11 +602,6 @@ function PagoForm() {
     } finally {
       setSaving(false);
     }
-  }
-
-  function labelAlquiler(a) {
-    const cliente = a.cliente_nombre || a.cliente_fk?.nombre || a.cliente?.nombre || "Sin cliente";
-    return `#${a.id} · ${cliente}`;
   }
 
   function copiarTexto(texto) {
@@ -514,7 +681,6 @@ function PagoForm() {
 
   const estadoGarantia = obtenerEstadoGarantia();
   const EstadoIcono = estadoGarantia.icono;
-
   return (
     <Layout title="Registrar Pago de Alquiler">
       <div className="ent-card" style={{ maxWidth: '1200px', margin: '0 auto' }}>
@@ -674,53 +840,17 @@ function PagoForm() {
                   Seleccionar Alquiler
                 </h3>
                 <p style={{ margin: 0, fontSize: 13, color: '#64748b' }}>
-                  Elegí el alquiler al que corresponde el pago</p>
+                  Elegí el alquiler al que corresponde el pago
+                </p>
               </div>
             </div>
 
-            <div style={{ position: 'relative' }}>
-              <Calendar size={18} style={{
-                position: 'absolute',
-                left: 12,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: '#94a3b8',
-                pointerEvents: 'none',
-                zIndex: 1
-              }} />
-              <select
-                name="alquiler"
-                value={form.alquiler}
-                onChange={handleAlquilerChange}
-                disabled={loadingOptions}
-                required
-                style={{
-                  width: '100%',
-                  padding: '12px 16px 12px 42px',
-                  fontSize: 14,
-                  fontWeight: 500,
-                  color: '#1e293b',
-                  border: '2px solid #e2e8f0',
-                  borderRadius: 8,
-                  background: 'white',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s',
-                  appearance: 'none',
-                  WebkitAppearance: 'none'
-                }}
-                onFocus={(e) => e.target.style.borderColor = '#667eea'}
-                onBlur={(e) => e.target.style.borderColor = '#e2e8f0'}
-              >
-                <option value="" style={{ color: '#94a3b8' }}>
-                  {loadingOptions ? "Cargando alquileres..." : "-- Seleccioná un alquiler --"}
-                </option>
-                {alquileresOptions.map((a) => (
-                  <option key={a.id} value={a.id} style={{ color: '#1e293b' }}>
-                    ALQ-{labelAlquiler(a)}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectAlquilerConBusqueda
+              alquileresOptions={alquileresOptions}
+              value={form.alquiler}
+              onChange={handleAlquilerChange}
+              disabled={loadingOptions}
+            />
 
             {alquilerSeleccionado && (
               <div style={{
@@ -1072,7 +1202,6 @@ function PagoForm() {
                 </div>
               </div>
             </div>
-
             {advertencia && (
               <div style={{
                 marginTop: 16,
