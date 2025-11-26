@@ -1,3 +1,4 @@
+//frontend/src/pages/Resetpassword.jsx//
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "../api/axios";
@@ -42,9 +43,11 @@ export default function ResetPassword() {
       <section className="frame">
         <div className="frame-bg" />
         <div className="frame-overlay" />
+        
         <div className="login-card">
           <img src={logo} alt="HP" className="login-logo" />
           <h2 className="login-title">Restablecer contraseña</h2>
+          
           <form className="login-form" onSubmit={handleSubmit}>
             <label className="underline-field">
               <input
@@ -71,12 +74,18 @@ export default function ResetPassword() {
             </button>
             {msg && <p className="login-success">{msg}</p>}
             {err && <p className="login-error">{err}</p>}
-            <p className="login-helper">
-              <a href="#" onClick={(e) => { e.preventDefault(); navigate("/login"); }}>
-                ← Volver al inicio de sesión
-              </a>
-            </p>
           </form>
+
+          <a 
+            className="login-footer-link" 
+            href="#" 
+            onClick={(e) => { 
+              e.preventDefault(); 
+              navigate("/login"); 
+            }}
+          >
+            ← Volver al inicio de sesión
+          </a>
         </div>
       </section>
     </main>

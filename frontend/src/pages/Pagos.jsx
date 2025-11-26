@@ -253,7 +253,7 @@ export default function Pagos() {
 
     const egresos = pagosFiltrados
       .filter((p) => p.sentido === "EGRESO")
-      .reduce((sum, p) => sum + parseFloat(p.monto || 0), 0);
+    .reduce((sum, p) => sum + Math.abs(parseFloat(p.monto || 0)), 0);
 
     return {
       totalIngresos: ingresos,
@@ -270,8 +270,7 @@ export default function Pagos() {
 
     const egresosComp = comprobantesFiltrados
       .filter((c) => c.sentido === "EGRESO")
-      .reduce((sum, c) => sum + parseFloat(c.monto || 0), 0);
-
+.reduce((sum, c) => sum + Math.abs(parseFloat(c.monto || 0)), 0);
     return {
       totalIngresos: ingresosComp,
       totalEgresos: egresosComp,

@@ -8,7 +8,6 @@ import {
   Eye,
   Search,
   Plus,
-  Trash2,
   Pencil,
   X,
   TrendingUp,
@@ -16,7 +15,8 @@ import {
   Phone,
   MapPin,
   Mail,
-  Filter,   // nuevo icono para el mensaje vacío
+  Filter,
+  Power,
 } from 'lucide-react';
 import { confirm, success, error } from './alerts';
 
@@ -32,8 +32,9 @@ export default function Clients() {
   const [currentPage, setCurrentPage] = useState(1);
   const [details, setDetails] = useState(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [filterStatus, setFilterStatus] = useState('todos'); // todos | activos | inactivos
+  const [filterStatus, setFilterStatus] = useState('todos');
   const [sortRecent, setSortRecent] = useState(false);
+  const [togglingId, setTogglingId] = useState(null);
 
   const fetchList = async () => {
     try {
@@ -53,14 +54,12 @@ export default function Clients() {
   const filtered = useMemo(() => {
     let result = rows;
 
-    // Filtro por estado
     if (filterStatus === 'activos') {
       result = result.filter((r) => r.activo);
     } else if (filterStatus === 'inactivos') {
       result = result.filter((r) => !r.activo);
     }
 
-    // Filtro por búsqueda
     const t = q.trim().toLowerCase();
     if (t) {
       result = result.filter((r) =>
@@ -70,7 +69,6 @@ export default function Clients() {
       );
     }
 
-    // Ordenar por más recientes
     if (sortRecent) {
       result = [...result].sort((a, b) => {
         const dateA = new Date(a.created_at || a.id);
@@ -91,25 +89,40 @@ export default function Clients() {
     setCurrentPage(1);
   }, [q, filterStatus, sortRecent]);
 
-  const onDelete = async (id) => {
+  const onToggleStatus = async (id, currentStatus) => {
+    const newStatus = !currentStatus;
+    const action = newStatus ? 'activar' : 'desactivar';
+    const title = newStatus ? 'Activar cliente' : 'Desactivar cliente';
+    const message = newStatus
+      ? '¿Querés activar este cliente? Podrá generar pedidos nuevamente.'
+      : '¿Querés desactivar este cliente? No podrá generar pedidos nuevos.';
+
     const ok = await confirm({
-      title: 'Eliminar cliente',
-      message: 'Esta acción no se puede deshacer. ¿Deseás continuar?',
-      okText: 'Eliminar',
-      tone: 'danger',
+      title,
+      message,
+      okText: action === 'activar' ? 'Activar' : 'Desactivar',
+      tone: newStatus ? 'success' : 'warning',
     });
+
     if (!ok) return;
 
     try {
-      await axios.delete(`/api/clientes/${id}/`);
-      await success({ title: 'Cliente eliminado' });
+      setTogglingId(id);
+      await axios.patch(`/api/clientes/${id}/`, { activo: newStatus });
+      await success({
+        title: `Cliente ${action}do correctamente`,
+      });
       fetchList();
 
       const bc = new BroadcastChannel('dashboard');
       bc.postMessage('invalidate');
       bc.close();
     } catch {
-      await error({ title: 'No se pudo eliminar el cliente' });
+      await error({
+        title: `No se pudo ${action} el cliente`,
+      });
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -165,7 +178,7 @@ export default function Clients() {
   return (
     <Layout>
       <div className="card">
-        {/* HEADER, igual a Products */}
+        {/* HEADER */}
         <div
           className="clients-header"
           style={{
@@ -195,7 +208,6 @@ export default function Clients() {
             className="clients-actions"
             style={{ display: 'flex', gap: 12, alignItems: 'center' }}
           >
-            {/* Buscador estilo Products */}
             <div
               className="clients-search"
               style={{
@@ -274,7 +286,7 @@ export default function Clients() {
           </div>
         </div>
 
-        {/* BLOQUE DE FILTROS, mismo contenedor que Products/Employees */}
+        {/* BLOQUE DE FILTROS */}
         <div
           style={{
             display: 'flex',
@@ -288,7 +300,6 @@ export default function Clients() {
             border: '1px solid #FFE4A3',
           }}
         >
-          {/* Más recientes */}
           <button
             onClick={() => {
               setSortRecent(!sortRecent);
@@ -322,7 +333,6 @@ export default function Clients() {
             style={{ width: 1, alignSelf: 'stretch', background: '#FFE4A3' }}
           />
 
-          {/* Todos */}
           <button
             onClick={() => setFilterStatus('todos')}
             style={{
@@ -354,7 +364,6 @@ export default function Clients() {
             Todos ({stats.total})
           </button>
 
-          {/* Activos */}
           <button
             onClick={() => setFilterStatus('activos')}
             style={{
@@ -379,7 +388,6 @@ export default function Clients() {
             Activos ({stats.activos})
           </button>
 
-          {/* Inactivos */}
           <button
             onClick={() => setFilterStatus('inactivos')}
             style={{
@@ -443,7 +451,6 @@ export default function Clients() {
             </div>
           )}
 
-          {/* Mensaje inicial SIN filtros: igual a Products/Employees */}
           {!loading && !hasFilters && (
             <div
               style={{
@@ -496,7 +503,6 @@ export default function Clients() {
             </div>
           )}
 
-          {/* Sin resultados con filtros */}
           {!loading && hasFilters && filtered.length === 0 && (
             <div
               style={{
@@ -733,34 +739,35 @@ export default function Clients() {
 
                       {isAdmin && (
                         <button
+                          disabled={togglingId === c.id}
                           style={{
-                            background: '#FFFFFF',
-                            border: '1px solid #E0E0E0',
-                            color: '#E53935',
+                            background: c.activo ? '#FFFFFF' : '#4CAF50',
+                            border: c.activo ? '1px solid #E53935' : '1px solid #4CAF50',
+                            color: c.activo ? '#E53935' : '#FFFFFF',
                             padding: '8px 16px',
                             borderRadius: 8,
                             fontSize: 13,
                             fontWeight: 600,
-                            cursor: 'pointer',
+                            cursor: togglingId === c.id ? 'not-allowed' : 'pointer',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: 6,
                             transition: 'all 0.2s',
                             marginLeft: 'auto',
+                            opacity: togglingId === c.id ? 0.6 : 1,
                           }}
-                          onClick={() => onDelete(c.id)}
+                          onClick={() => onToggleStatus(c.id, c.activo)}
                           onMouseEnter={(e) => {
-                            e.target.style.background = '#E53935';
-                            e.target.style.borderColor = '#E53935';
-                            e.target.style.color = '#fff';
+                            if (togglingId !== c.id) {
+                              e.target.style.transform = 'scale(1.02)';
+                            }
                           }}
                           onMouseLeave={(e) => {
-                            e.target.style.background = '#FFFFFF';
-                            e.target.style.borderColor = '#E0E0E0';
-                            e.target.style.color = '#E53935';
+                            e.target.style.transform = 'scale(1)';
                           }}
                         >
-                          <Trash2 size={13} /> Borrar
+                          <Power size={13} />
+                          {c.activo ? 'Desactivar' : 'Activar'}
                         </button>
                       )}
                     </div>
@@ -895,441 +902,439 @@ export default function Clients() {
                       fontSize: 14,
                       fontWeight: 600,
                       opacity: currentPage === totalPages ? 0.5 : 1,
-                    }}
-                  >
-                    ›
-                  </button>
-                </li>
+                    }}>
+                      </button>
+            </li>
 
-                <li>
-                  <button
-                    onClick={() => goToPage(totalPages)}
-                    disabled={currentPage === totalPages}
-                    aria-label="Última"
-                    style={{
-                      padding: '8px 12px',
-                      border: '1px solid #FFE4A3',
-                      background:
-                        currentPage === totalPages
-                          ? '#FFFBF0'
-                          : '#FFFFFF',
-                      color:
-                        currentPage === totalPages
-                          ? '#BDBDBD'
-                          : '#A0522D',
-                      cursor:
-                        currentPage === totalPages
-                          ? 'not-allowed'
-                          : 'pointer',
-                      borderRadius: 4,
-                      fontSize: 14,
-                      fontWeight: 600,
-                      opacity: currentPage === totalPages ? 0.5 : 1,
-                    }}
-                  >
-                    »
-                  </button>
-                </li>
-              </ul>
-            </nav>
-          )}
-        </div>
-      </div>
+            <li>
+              <button
+                onClick={() => goToPage(totalPages)}
+                disabled={currentPage === totalPages}
+                aria-label="Última"
+                style={{
+                  padding: '8px 12px',
+                  border: '1px solid #FFE4A3',
+                  background:
+                    currentPage === totalPages
+                      ? '#FFFBF0'
+                      : '#FFFFFF',
+                  color:
+                    currentPage === totalPages
+                      ? '#BDBDBD'
+                      : '#A0522D',
+                  cursor:
+                    currentPage === totalPages
+                      ? 'not-allowed'
+                      : 'pointer',
+                  borderRadius: 4,
+                  fontSize: 14,
+                  fontWeight: 600,
+                  opacity: currentPage === totalPages ? 0.5 : 1,
+                }}
+              >
+                »
+              </button>
+            </li>
+          </ul>
+        </nav>
+      )}
+    </div>
+  </div>
 
-      {/* MODAL DETALLES */}
-      {detailsOpen && details && (
-        <>
-          <div
-            style={{
-              position: 'fixed',
-              inset: 0,
-              background: 'rgba(0,0,0,0.5)',
-              backdropFilter: 'blur(4px)',
-              zIndex: 999,
-            }}
+  {/* MODAL DETALLES */}
+  {detailsOpen && details && (
+    <>
+      <div
+        style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0,0,0,0.5)',
+          backdropFilter: 'blur(4px)',
+          zIndex: 999,
+        }}
+        onClick={() => setDetailsOpen(false)}
+      />
+      <div
+        style={{
+          position: 'fixed',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          background: '#FFFFFF',
+          padding: 0,
+          borderRadius: 16,
+          maxWidth: 720,
+          width: '90%',
+          maxHeight: '85vh',
+          overflow: 'hidden',
+          zIndex: 1000,
+          boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
+        }}
+      >
+        {/* Header modal */}
+        <div
+          style={{
+            background:
+              'linear-gradient(135deg, #FFF4D6 0%, #FFE5B3 100%)',
+            padding: '24px 28px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <div>
+            <h2
+              style={{
+                margin: 0,
+                color: '#5D4037',
+                fontSize: 24,
+                fontWeight: 700,
+              }}
+            >
+              {details.nombre} {details.apellido}
+            </h2>
+            <p
+              style={{
+                margin: '4px 0 0 0',
+                color: '#8B4513',
+                fontSize: 14,
+              }}
+            >
+              Información completa del cliente
+            </p>
+          </div>
+          <button
             onClick={() => setDetailsOpen(false)}
-          />
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#8B4513',
+              cursor: 'pointer',
+              padding: 8,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: 8,
+              transition: 'all 0.2s',
+            }}
+            onMouseEnter={(e) =>
+              (e.currentTarget.style.background =
+                'rgba(139,69,19,0.1)')
+            }
+            onMouseLeave={(e) =>
+              (e.currentTarget.style.background = 'transparent')
+            }
+          >
+            <X size={24} />
+          </button>
+        </div>
+
+        {/* Contenido modal */}
+        <div
+          style={{
+            padding: 28,
+            maxHeight: 'calc(85vh - 140px)',
+            overflow: 'auto',
+          }}
+        >
           <div
             style={{
-              position: 'fixed',
-              top: '50%',
-              left: '50%',
-              transform: 'translate(-50%, -50%)',
-              background: '#FFFFFF',
-              padding: 0,
-              borderRadius: 16,
-              maxWidth: 720,
-              width: '90%',
-              maxHeight: '85vh',
-              overflow: 'hidden',
-              zIndex: 1000,
-              boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
+              display: 'grid',
+              gap: 20,
+              background:
+                'linear-gradient(135deg, #FFFBF0 0%, #FFF9E6 100%)',
+              padding: 24,
+              borderRadius: 12,
+              border: '1px solid #FFE4A3',
             }}
           >
-            {/* Header modal */}
             <div
               style={{
-                background:
-                  'linear-gradient(135deg, #FFF4D6 0%, #FFE5B3 100%)',
-                padding: '24px 28px',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 20,
               }}
             >
               <div>
-                <h2
+                <div
                   style={{
-                    margin: 0,
-                    color: '#5D4037',
-                    fontSize: 24,
-                    fontWeight: 700,
-                  }}
-                >
-                  {details.nombre} {details.apellido}
-                </h2>
-                <p
-                  style={{
-                    margin: '4px 0 0 0',
+                    fontSize: 13,
                     color: '#8B4513',
-                    fontSize: 14,
+                    marginBottom: 6,
+                    fontWeight: 600,
                   }}
                 >
-                  Información completa del cliente
-                </p>
+                  Nombre
+                </div>
+                <div
+                  style={{
+                    fontSize: 16,
+                    fontWeight: 700,
+                    color: '#5D4037',
+                  }}
+                >
+                  {details.nombre || '—'}
+                </div>
               </div>
-              <button
-                onClick={() => setDetailsOpen(false)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#8B4513',
-                  cursor: 'pointer',
-                  padding: 8,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: 8,
-                  transition: 'all 0.2s',
-                }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.background =
-                    'rgba(139,69,19,0.1)')
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.background = 'transparent')
-                }
-              >
-                <X size={24} />
-              </button>
+              <div>
+                <div
+                  style={{
+                    fontSize: 13,
+                    color: '#8B4513',
+                    marginBottom: 6,
+                    fontWeight: 600,
+                  }}
+                >
+                  Apellido
+                </div>
+                <div
+                  style={{
+                    fontSize: 16,
+                    fontWeight: 700,
+                    color: '#5D4037',
+                  }}
+                >
+                  {details.apellido || '—'}
+                </div>
+              </div>
             </div>
 
-            {/* Contenido modal */}
             <div
               style={{
-                padding: 28,
-                maxHeight: 'calc(85vh - 140px)',
-                overflow: 'auto',
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 20,
               }}
             >
-              <div
-                style={{
-                  display: 'grid',
-                  gap: 20,
-                  background:
-                    'linear-gradient(135deg, #FFFBF0 0%, #FFF9E6 100%)',
-                  padding: 24,
-                  borderRadius: 12,
-                  border: '1px solid #FFE4A3',
-                }}
-              >
+              <div>
                 <div
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1fr',
-                    gap: 20,
-                  }}
-                >
-                  <div>
-                    <div
-                      style={{
-                        fontSize: 13,
-                        color: '#8B4513',
-                        marginBottom: 6,
-                        fontWeight: 600,
-                      }}
-                    >
-                      Nombre
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 16,
-                        fontWeight: 700,
-                        color: '#5D4037',
-                      }}
-                    >
-                      {details.nombre || '—'}
-                    </div>
-                  </div>
-                  <div>
-                    <div
-                      style={{
-                        fontSize: 13,
-                        color: '#8B4513',
-                        marginBottom: 6,
-                        fontWeight: 600,
-                      }}
-                    >
-                      Apellido
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 16,
-                        fontWeight: 700,
-                        color: '#5D4037',
-                      }}
-                    >
-                      {details.apellido || '—'}
-                    </div>
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1fr',
-                    gap: 20,
-                  }}
-                >
-                  <div>
-                    <div
-                      style={{
-                        fontSize: 13,
-                        color: '#8B4513',
-                        marginBottom: 6,
-                        fontWeight: 600,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 4,
-                      }}
-                    >
-                      <Mail size={13} />
-                      Email
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 15,
-                        fontWeight: 600,
-                        color: '#5D4037',
-                      }}
-                    >
-                      {details.email || '—'}
-                    </div>
-                  </div>
-                  <div>
-                    <div
-                      style={{
-                        fontSize: 13,
-                        color: '#8B4513',
-                        marginBottom: 6,
-                        fontWeight: 600,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 4,
-                      }}
-                    >
-                      <Phone size={13} />
-                      Teléfono
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 15,
-                        fontWeight: 600,
-                        color: '#5D4037',
-                      }}
-                    >
-                      {details.telefono || '—'}
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <div
-                    style={{
-                      fontSize: 13,
-                      color: '#8B4513',
-                      marginBottom: 6,
-                      fontWeight: 600,
-                    }}
-                  >
-                    Documento
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 15,
-                      fontWeight: 600,
-                      color: '#5D4037',
-                    }}
-                  >
-                    {details.documento || '—'}
-                  </div>
-                </div>
-
-                <div>
-                  <div
-                    style={{
-                      fontSize: 13,
-                      color: '#8B4513',
-                      marginBottom: 6,
-                      fontWeight: 600,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}
-                  >
-                    <MapPin size={13} />
-                    Dirección completa
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 15,
-                      fontWeight: 600,
-                      color: '#5D4037',
-                    }}
-                  >
-                    {details.direccion || '—'}
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1fr',
-                    gap: 20,
-                  }}
-                >
-                  <div>
-                    <div
-                      style={{
-                        fontSize: 13,
-                        color: '#8B4513',
-                        marginBottom: 6,
-                        fontWeight: 600,
-                      }}
-                    >
-                      Estado
-                    </div>
-                    <div
-                      style={{
-                        display: 'inline-block',
-                        background: details.activo ? '#4CAF50' : '#E53935',
-                        padding: '6px 16px',
-                        borderRadius: 20,
-                        fontSize: 13,
-                        fontWeight: 700,
-                        color: '#fff',
-                        textTransform: 'uppercase',
-                      }}
-                    >
-                      {details.activo ? 'ACTIVO' : 'INACTIVO'}
-                    </div>
-                  </div>
-                  <div>
-                    <div
-                      style={{
-                        fontSize: 13,
-                        color: '#8B4513',
-                        marginBottom: 6,
-                        fontWeight: 600,
-                      }}
-                    >
-                      Fecha de registro
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 15,
-                        fontWeight: 600,
-                        color: '#5D4037',
-                      }}
-                    >
-                      {details.created_at
-                        ? new Date(details.created_at).toLocaleDateString(
-                            'es-AR'
-                          )
-                        : '—'}
-                    </div>
-                  </div>
-                </div>
-
-                {details.notas && (
-                  <div>
-                    <div
-                      style={{
-                        fontSize: 13,
-                        color: '#8B4513',
-                        marginBottom: 6,
-                        fontWeight: 600,
-                      }}
-                    >
-                      Notas
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 14,
-                        color: '#5D4037',
-                        background: '#FFFFFF',
-                        padding: 12,
-                        borderRadius: 8,
-                        border: '1px solid #FFE4A3',
-                      }}
-                    >
-                      {details.notas}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div
-                style={{
-                  marginTop: 24,
-                  display: 'flex',
-                  gap: 12,
-                  justifyContent: 'flex-end',
-                }}
-              >
-                <button
-                  onClick={() => setDetailsOpen(false)}
-                  style={{
-                    background:
-                      'linear-gradient(135deg, #FFF4D6 0%, #FFE5B3 100%)',
-                    border: '1px solid #DEB887',
-                    color: '#5D4037',
-                    padding: '10px 20px',
-                    borderRadius: 8,
-                    fontSize: 14,
+                    fontSize: 13,
+                    color: '#8B4513',
+                    marginBottom: 6,
                     fontWeight: 600,
-                    cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 6,
-                    transition: 'all 0.2s',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.target.style.background =
-                      'linear-gradient(135deg, #FFE5B3 0%, #FFD699 100%)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.target.style.background =
-                      'linear-gradient(135deg, #FFF4D6 0%, #FFE5B3 100%)';
+                    gap: 4,
                   }}
                 >
-                  Volver
-                </button>
+                  <Mail size={13} />
+                  Email
+                </div>
+                <div
+                  style={{
+                    fontSize: 15,
+                    fontWeight: 600,
+                    color: '#5D4037',
+                  }}
+                >
+                  {details.email || '—'}
+                </div>
+              </div>
+              <div>
+                <div
+                  style={{
+                    fontSize: 13,
+                    color: '#8B4513',
+                    marginBottom: 6,
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}
+                >
+                  <Phone size={13} />
+                  Teléfono
+                </div>
+                <div
+                  style={{
+                    fontSize: 15,
+                    fontWeight: 600,
+                    color: '#5D4037',
+                  }}
+                >
+                  {details.telefono || '—'}
+                </div>
               </div>
             </div>
+
+            <div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: '#8B4513',
+                  marginBottom: 6,
+                  fontWeight: 600,
+                }}
+              >
+                Documento
+              </div>
+              <div
+                style={{
+                  fontSize: 15,
+                  fontWeight: 600,
+                  color: '#5D4037',
+                }}
+              >
+                {details.documento || '—'}
+              </div>
+            </div>
+
+            <div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: '#8B4513',
+                  marginBottom: 6,
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                <MapPin size={13} />
+                Dirección completa
+              </div>
+              <div
+                style={{
+                  fontSize: 15,
+                  fontWeight: 600,
+                  color: '#5D4037',
+                }}
+              >
+                {details.direccion || '—'}
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 20,
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    fontSize: 13,
+                    color: '#8B4513',
+                    marginBottom: 6,
+                    fontWeight: 600,
+                  }}
+                >
+                  Estado
+                </div>
+                <div
+                  style={{
+                    display: 'inline-block',
+                    background: details.activo ? '#4CAF50' : '#E53935',
+                    padding: '6px 16px',
+                    borderRadius: 20,
+                    fontSize: 13,
+                    fontWeight: 700,
+                    color: '#fff',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {details.activo ? 'ACTIVO' : 'INACTIVO'}
+                </div>
+              </div>
+              <div>
+                <div
+                  style={{
+                    fontSize: 13,
+                    color: '#8B4513',
+                    marginBottom: 6,
+                    fontWeight: 600,
+                  }}
+                >
+                  Fecha de registro
+                </div>
+                <div
+                  style={{
+                    fontSize: 15,
+                    fontWeight: 600,
+                    color: '#5D4037',
+                  }}
+                >
+                  {details.created_at
+                    ? new Date(details.created_at).toLocaleDateString(
+                        'es-AR'
+                      )
+                    : '—'}
+                </div>
+              </div>
+            </div>
+
+            {details.notas && (
+              <div>
+                <div
+                  style={{
+                    fontSize: 13,
+                    color: '#8B4513',
+                    marginBottom: 6,
+                    fontWeight: 600,
+                  }}
+                >
+                  Notas
+                </div>
+                <div
+                  style={{
+                    fontSize: 14,
+                    color: '#5D4037',
+                    background: '#FFFFFF',
+                    padding: 12,
+                    borderRadius: 8,
+                    border: '1px solid #FFE4A3',
+                  }}
+                >
+                  {details.notas}
+                </div>
+              </div>
+            )}
           </div>
-        </>
-      )}
-    </Layout>
-  );
+
+          <div
+            style={{
+              marginTop: 24,
+              display: 'flex',
+              gap: 12,
+              justifyContent: 'flex-end',
+            }}
+          >
+            <button
+              onClick={() => setDetailsOpen(false)}
+              style={{
+                background:
+                  'linear-gradient(135deg, #FFF4D6 0%, #FFE5B3 100%)',
+                border: '1px solid #DEB887',
+                color: '#5D4037',
+                padding: '10px 20px',
+                borderRadius: 8,
+                fontSize: 14,
+                fontWeight: 600,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                transition: 'all 0.2s',
+              }}
+              onMouseEnter={(e) => {
+                e.target.style.background =
+                  'linear-gradient(135deg, #FFE5B3 0%, #FFD699 100%)';
+              }}
+              onMouseLeave={(e) => {
+                e.target.style.background =
+                  'linear-gradient(135deg, #FFF4D6 0%, #FFE5B3 100%)';
+              }}
+            >
+              Volver
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  )}
+</Layout>
+)
 }

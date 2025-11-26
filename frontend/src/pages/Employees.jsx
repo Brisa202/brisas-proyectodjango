@@ -35,7 +35,7 @@ export default function Employees() {
   const [currentPage, setCurrentPage] = useState(1);
 
   // Filtros
-  const [filterStatus, setFilterStatus] = useState(''); // '', activos, inactivos
+  const [filterStatus, setFilterStatus] = useState('');
   const [mostrarLista, setMostrarLista] = useState(false);
   const [filtroRecientes, setFiltroRecientes] = useState(false);
 
@@ -53,7 +53,7 @@ export default function Employees() {
       pushToast(
         'success',
         `Usuario creado${
-          location.state.username ? `: ${location.state.username}` : ''
+          location.state.username ? ` : ${location.state.username}` : ''
         }.`
       );
       navigate(location.pathname, { replace: true, state: {} });
@@ -79,20 +79,17 @@ export default function Employees() {
     }
   }, [isAdmin]);
 
-  // Cuando busca o filtra mostramos la lista
   useEffect(() => {
     if (q.trim() || filterStatus || filtroRecientes) {
       setMostrarLista(true);
     }
   }, [q, filterStatus, filtroRecientes]);
 
-  // Filtro "más recientes"
   const recientesFiltrados = useMemo(() => {
     if (!filtroRecientes) return rows;
     return [...rows].sort((a, b) => b.id - a.id).slice(0, 15);
   }, [rows, filtroRecientes]);
 
-  // Filtros y búsqueda
   const filtered = useMemo(() => {
     let result = filtroRecientes ? recientesFiltrados : rows;
 
@@ -114,18 +111,15 @@ export default function Employees() {
     return result;
   }, [rows, recientesFiltrados, q, filterStatus, filtroRecientes]);
 
-  // Reset paginación
   useEffect(() => {
     setCurrentPage(1);
   }, [q, filterStatus, filtroRecientes]);
 
-  // Paginación
   const totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE);
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
   const endIndex = startIndex + ITEMS_PER_PAGE;
   const paginatedData = filtered.slice(startIndex, endIndex);
 
-  // Estadísticas
   const stats = useMemo(() => {
     const total = rows.length;
     const activos = rows.filter((r) => r.activo).length;
@@ -204,7 +198,6 @@ export default function Employees() {
     return pages;
   };
 
-  // Colores de badge por rol
   const getRolBadgeColor = (rol) => {
     const colors = {
       administrador: { bg: '#FFF3E0', text: '#E65100', border: '#FFB74D' },
@@ -234,7 +227,6 @@ export default function Employees() {
 
   return (
     <Layout>
-      {/* Toast */}
       {toast && (
         <div
           style={{
@@ -262,7 +254,6 @@ export default function Employees() {
       )}
 
       <div className="card">
-        {/* Header - mismo espacio que Products */}
         <div
           className="emp-header"
           style={{
@@ -292,7 +283,6 @@ export default function Employees() {
             className="emp-actions"
             style={{ display: 'flex', gap: 12, alignItems: 'center' }}
           >
-            {/* Buscador estilo Products */}
             <div
               className="emp-search"
               style={{
@@ -321,7 +311,6 @@ export default function Employees() {
               />
             </div>
 
-            {/* Botón igual al de Products */}
             <Link
               to="/empleados/nuevo"
               className="btn"
@@ -345,7 +334,6 @@ export default function Employees() {
           </div>
         </div>
 
-        {/* Filtros + más recientes (mismo contenedor que Products) */}
         <div
           style={{
             display: 'flex',
@@ -359,7 +347,6 @@ export default function Employees() {
             border: '1px solid #FFE4A3',
           }}
         >
-          {/* Más recientes */}
           <button
             onClick={() => {
               setFiltroRecientes(!filtroRecientes);
@@ -515,7 +502,6 @@ export default function Employees() {
           )}
         </div>
 
-        {/* Contenido */}
         <div>
           {loading && (
             <p className="muted" style={{ textAlign: 'center', padding: 40 }}>
@@ -536,7 +522,6 @@ export default function Employees() {
             </p>
           )}
 
-          {/* Mensaje sin filtros: mismo estilo que Products */}
           {!loading && !mostrarLista && (
             <div
               style={{
@@ -592,8 +577,7 @@ export default function Employees() {
             </p>
           )}
 
-          {/* Tarjetas */}
-          <div style={{ display: 'grid', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(500px, 1fr))', gap: 16 }}>
             {!loading &&
               mostrarLista &&
               filtered.length > 0 &&
@@ -624,7 +608,6 @@ export default function Employees() {
                       e.currentTarget.style.borderColor = '#E0E0E0';
                     }}
                   >
-                    {/* Header tarjeta */}
                     <div
                       style={{
                         background:
@@ -685,7 +668,6 @@ export default function Employees() {
                       </div>
                     </div>
 
-                    {/* Contenido reducido: SOLO fecha de ingreso */}
                     <div style={{ padding: 20 }}>
                       <div
                         style={{
@@ -704,7 +686,7 @@ export default function Employees() {
                               marginBottom: 4,
                             }}
                           >
-                            Fecha de ingreso
+                            Teléfono
                           </div>
                           <div
                             style={{
@@ -713,12 +695,31 @@ export default function Employees() {
                               color: '#212121',
                             }}
                           >
-                            {r.fecha_ingreso || '—'}
+                            {r.telefono || '—'}
+                          </div>
+                        </div>
+                        <div>
+                          <div
+                            style={{
+                              fontSize: 12,
+                              color: '#757575',
+                              marginBottom: 4,
+                            }}
+                          >
+                            Dirección
+                          </div>
+                          <div
+                            style={{
+                              fontSize: 14,
+                              fontWeight: 600,
+                              color: '#212121',
+                            }}
+                          >
+                            {r.direccion || '—'}
                           </div>
                         </div>
                       </div>
 
-                      {/* Acciones */}
                       <div
                         style={{
                           display: 'flex',
@@ -791,7 +792,7 @@ export default function Employees() {
                           style={{
                             background: '#FAFAFA',
                             border: '1px solid #E0E0E0',
-                            color: '#E53935',
+                            color: r.activo ? '#FF9800' : '#4CAF50',
                             padding: '8px 14px',
                             borderRadius: 8,
                             fontSize: 13,
@@ -803,19 +804,49 @@ export default function Employees() {
                             transition: 'all 0.2s',
                             marginLeft: 'auto',
                           }}
-                          onClick={() => onDelete(r.id)}
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: r.activo ? 'Desactivar empleado' : 'Activar empleado',
+                              message: r.activo 
+                                ? '¿Desactivar este empleado? Podrás reactivarlo luego.'
+                                : '¿Reactivar este empleado?',
+                              okText: r.activo ? 'Desactivar' : 'Activar',
+                              tone: r.activo ? 'warning' : 'success',
+                            });
+                            if (!ok) return;
+
+                            try {
+                              await axios.patch(`/api/gestion-empleados/${r.id}/`, {
+                                activo: !r.activo
+                              });
+                              await success({ 
+                                title: r.activo ? 'Empleado desactivado' : 'Empleado activado' 
+                              });
+                              await fetchList();
+                            } catch {
+                              await error({ title: 'No se pudo cambiar el estado' });
+                            }
+                          }}
                           onMouseEnter={(e) => {
-                            e.target.style.background = '#E53935';
-                            e.target.style.borderColor = '#E53935';
+                            e.target.style.background = r.activo ? '#FF9800' : '#4CAF50';
+                            e.target.style.borderColor = r.activo ? '#FF9800' : '#4CAF50';
                             e.target.style.color = '#fff';
                           }}
                           onMouseLeave={(e) => {
                             e.target.style.background = '#FAFAFA';
                             e.target.style.borderColor = '#E0E0E0';
-                            e.target.style.color = '#E53935';
+                            e.target.style.color = r.activo ? '#FF9800' : '#4CAF50';
                           }}
                         >
-                          <Trash2 size={13} /> Borrar
+                          {r.activo ? (
+                            <>
+                              <UserX size={13} /> Desactivar
+                            </>
+                          ) : (
+                            <>
+                              <UserCheck size={13} /> Activar
+                            </>
+                          )}
                         </button>
                       </div>
                     </div>
@@ -881,7 +912,7 @@ export default function Employees() {
 
                 {getPageNumbers().map((page, index) =>
                   page === '...' ? (
-                    <li key={`ellipsis-${index}`}>
+                   <li key={`ellipsis-${index}`}>
                       <span
                         style={{
                           padding: '8px 12px',
@@ -1065,29 +1096,43 @@ export default function Employees() {
                   border: '1px solid #E0E0E0',
                 }}
               >
-                <div>
-                  <div
-                    style={{
-                      fontSize: 13,
-                      color: '#757575',
-                      marginBottom: 4,
-                    }}
-                  >
-                    Usuario
-                  </div>
-                  <div style={{ fontSize: 16, fontWeight: 600 }}>
-                    {details.usuario?.username || '—'}
-                    <span
-                      style={{
-                        color: '#757575',
-                        fontWeight: 400,
-                        marginLeft: 8,
-                      }}
-                    >
-                      ({details.usuario?.email || 'sin email'})
-                    </span>
-                  </div>
-                </div>
+               <div
+  style={{
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    gap: 16,
+  }}
+>
+  <div>
+    <div
+      style={{
+        fontSize: 13,
+        color: '#757575',
+        marginBottom: 4,
+      }}
+    >
+      Usuario
+    </div>
+    <div style={{ fontSize: 16, fontWeight: 600 }}>
+      {details.usuario?.username || '—'}
+    </div>
+  </div>
+  
+  <div>
+    <div
+      style={{
+        fontSize: 13,
+        color: '#757575',
+        marginBottom: 4,
+      }}
+    >
+      Email
+    </div>
+    <div style={{ fontSize: 16, fontWeight: 600 }}>
+      {details.usuario?.email || '—'}
+    </div>
+  </div>
+</div>
 
                 <div>
                   <div
@@ -1273,9 +1318,3 @@ export default function Employees() {
     </Layout>
   );
 }
-
-
-
-
-
-

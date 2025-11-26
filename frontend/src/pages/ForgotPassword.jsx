@@ -1,3 +1,4 @@
+// frontend/src/pages/ForgotPassword.jsx//
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from '../api/axios';
@@ -18,7 +19,7 @@ export default function ForgotPassword() {
 
     try {
       await axios.post('/api/accounts/forgot-password/', {
-  email: email,
+        email: email,
       });
       setMsg('✅ Se ha enviado un enlace de restablecimiento a tu correo electrónico.');
     } catch (e) {
@@ -56,19 +57,6 @@ export default function ForgotPassword() {
               />
             </label>
 
-            <div className="login-helper">
-              <a 
-                className="forgot" 
-                href="#" 
-                onClick={(e) => { 
-                  e.preventDefault(); 
-                  navigate('/login'); 
-                }}
-              >
-                ← Volver al inicio de sesión
-              </a>
-            </div>
-
             <button className="pill-btn solid" disabled={loading}>
               {loading ? 'Enviando…' : 'Enviar enlace'}
             </button>
@@ -76,6 +64,17 @@ export default function ForgotPassword() {
             {msg && <p className="login-success">{msg}</p>}
             {err && <p className="login-error">{err}</p>}
           </form>
+
+          <a 
+            className="login-footer-link" 
+            href="#" 
+            onClick={(e) => { 
+              e.preventDefault(); 
+              navigate('/login'); 
+            }}
+          >
+            ← Volver al inicio de sesión
+          </a>
         </div>
       </section>
     </main>

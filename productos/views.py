@@ -8,6 +8,7 @@ from django.utils.dateparse import parse_datetime
 
 from rest_framework import status, viewsets, filters
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -24,11 +25,33 @@ class ProductoViewSet(viewsets.ModelViewSet):
     serializer_class = ProductoSerializer
     permission_classes = [IsAuthenticated, SoloAdminEdita]
 
-    # Habilitamos búsqueda por nombre con ?search=
     filter_backends = [filters.SearchFilter]
     search_fields = ['nombre']
 
-    # ====== DELETE con manejo de errores a 409 ======
+    # ====== CREATE (POST) ======
+    def create(self, request, *args, **kwargs):
+        """POST /api/productos/"""
+        try:
+            return super().create(request, *args, **kwargs)
+        except DRFValidationError as e:
+            # Error de validación del serializer (incluye nombre duplicado)
+            return Response(e.detail, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            msg = str(e)
+            return Response({"detail": msg}, status=status.HTTP_400_BAD_REQUEST)
+
+    # ====== UPDATE (PATCH/PUT) ======
+    def update(self, request, *args, **kwargs):
+        """PATCH/PUT /api/productos/<id>/"""
+        try:
+            return super().update(request, *args, **kwargs)
+        except DRFValidationError as e:
+            return Response(e.detail, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            msg = str(e)
+            return Response({"detail": msg}, status=status.HTTP_400_BAD_REQUEST)
+
+    # ====== DELETE ======
     def destroy(self, request, *args, **kwargs):
         try:
             return super().destroy(request, *args, **kwargs)
@@ -52,13 +75,10 @@ class ProductoViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_409_CONFLICT
             )
 
-    # ====== Activar/Desactivar (no borrar) ======
+    # ====== Activar/Desactivar ======
     @action(detail=True, methods=['patch'], url_path='toggle-activo')
     def toggle_activo(self, request, pk=None):
-        """
-        Invierte el estado 'activo' del producto.
-        PATCH /api/productos/<id>/toggle-activo/
-        """
+        """PATCH /api/productos/<id>/toggle-activo/"""
         producto = self.get_object()
         producto.activo = not producto.activo
         producto.save(update_fields=["activo"])
@@ -67,18 +87,14 @@ class ProductoViewSet(viewsets.ModelViewSet):
             status=status.HTTP_200_OK
         )
 
-    # ====== /api/productos/<pk>/reservas/ ======
+    # ====== Reservas ======
     @action(detail=True, methods=['get'], url_path='reservas')
     def reservas(self, request, pk=None):
-        """
-        Devuelve el desglose de reservas del producto (pedidos y/o alquileres activos).
-        Las fechas salen en ISO 8601. Orden: inicio DESC.
-        """
+        """GET /api/productos/<id>/reservas/"""
         producto = self.get_object()
         out = []
 
         def _iso_and_ts(dt):
-            # Acepta datetime o string; devuelve (iso_str, timestamp_num)
             if isinstance(dt, str):
                 dt = parse_datetime(dt)
             if not dt:
@@ -91,13 +107,13 @@ class ProductoViewSet(viewsets.ModelViewSet):
                 ts = 0
             return dt.isoformat(), ts
 
-        # ---------- PEDIDOS ----------
+        # PEDIDOS
         Pedido = DetPedido = None
         try:
             Pedido = apps.get_model('pedidos', 'Pedido')
             DetPedido = apps.get_model('pedidos', 'DetPedido')
         except LookupError:
-            Pedido = DetPedido = None
+            pass
 
         if Pedido and DetPedido:
             activos = ('pendiente', 'confirmado')
@@ -129,16 +145,16 @@ class ProductoViewSet(viewsets.ModelViewSet):
                     "inicio": ini_iso,
                     "fin": fin_iso,
                     "estado": getattr(p, 'estado', None),
-                    "_ts": ini_ts,  # solo para ordenar
+                    "_ts": ini_ts,
                 })
 
-        # ---------- ALQUILERES ----------
+        # ALQUILERES
         Alquiler = DetAlquiler = None
         try:
             Alquiler = apps.get_model('alquileres', 'Alquiler')
             DetAlquiler = apps.get_model('alquileres', 'DetAlquiler')
         except LookupError:
-            Alquiler = DetAlquiler = None
+            pass
 
         if Alquiler and DetAlquiler:
             activos = ('pendiente', 'confirmado')
@@ -153,7 +169,7 @@ class ProductoViewSet(viewsets.ModelViewSet):
                 .filter(
                     producto=producto,
                     alquiler__estado__in=activos,
-                    alquiler__pedido__isnull=True  # no duplicar si viene de un Pedido
+                    alquiler__pedido__isnull=True
                 )
             )
             for d in dets:
@@ -177,10 +193,9 @@ class ProductoViewSet(viewsets.ModelViewSet):
                     "inicio": ini_iso,
                     "fin": fin_iso,
                     "estado": getattr(a, 'estado', None),
-                    "_ts": ini_ts,  # solo para ordenar
+                    "_ts": ini_ts,
                 })
 
-        # Orden: inicio DESC por timestamp; luego limpiamos la clave interna
         out.sort(key=lambda r: r.get('_ts', 0), reverse=True)
         for r in out:
             r.pop('_ts', None)
@@ -210,20 +225,14 @@ class ProductoViewSet(viewsets.ModelViewSet):
         ser = ProductoDisponibilidadSerializer(data, many=True)
         return Response(ser.data)
 
-    # ====== List con filtro ?activo=true|false y soporte de ?inicio&fin ======
+    # ====== List ======
     def list(self, request, *args, **kwargs):
-        """
-        GET /api/productos/?activo=true|false (opcional)
-        GET /api/productos/?inicio=ISO&fin=ISO -> delega a /disponibles (solo activos)
-        + soporta ?search=... gracias a SearchFilter
-        """
-        # Si piden disponibilidad por rango, delegamos (manteniendo tu comportamiento)
+        """GET /api/productos/?activo=true|false"""
         inicio = request.query_params.get('inicio')
         fin = request.query_params.get('fin')
         if inicio and fin:
             return self.disponibles(request)
 
-        # Filtro por activo si viene en querystring
         activo_param = request.query_params.get('activo')
         qs = self.get_queryset()
         if activo_param is not None:

@@ -1,11 +1,14 @@
 # productos/serializers.py
 from django.db.models import Sum
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from .models import Producto
 
+
 class ProductoSerializer(serializers.ModelSerializer):
-    categoria_display = serializers.CharField(source='get_categoria_display', read_only=True)
-    # Calculados para alinear con el modal /reservas/
+    categoria_display = serializers.CharField(
+        source='get_categoria_display', read_only=True
+    )
     stock_reservado = serializers.SerializerMethodField()
     stock_disponible = serializers.SerializerMethodField()
 
@@ -30,7 +33,6 @@ class ProductoSerializer(serializers.ModelSerializer):
             .get('s') or 0
         )
 
-        # Igual que en views: excluir alquileres creados desde un Pedido
         alquileres = (
             DetAlquiler.objects
             .filter(producto=obj, alquiler__estado__in=activos, alquiler__pedido__isnull=True)
@@ -47,15 +49,59 @@ class ProductoSerializer(serializers.ModelSerializer):
         except Exception:
             return 0
 
+    def validate_nombre(self, value):
+        """Valida que el nombre sea único (exacto)"""
+        if not value or not value.strip():
+            raise serializers.ValidationError("El nombre del producto es obligatorio.")
 
-# Para listar disponibilidad por rango (incluye 'disponible')
+        nombre_exacto = value.strip()
+        
+        # Query para buscar duplicados
+        query = Producto.objects.filter(nombre=nombre_exacto)
+        
+        # Si es edición, excluir el producto actual
+        if self.instance and self.instance.pk:
+            query = query.exclude(pk=self.instance.pk)
+
+        if query.exists():
+            raise serializers.ValidationError(
+                f"Ya existe un producto con el nombre '{nombre_exacto}'. "
+                "Por favor, usa un nombre diferente."
+            )
+
+        return value
+
+    def create(self, validated_data):
+        """Crea el producto y valida con clean()"""
+        producto = Producto(**validated_data)
+        try:
+            producto.full_clean()  # Ejecuta clean() de models.py
+        except DjangoValidationError as e:
+            raise serializers.ValidationError(e.messages if hasattr(e, 'messages') else str(e))
+        producto.save()
+        return producto
+
+    def update(self, instance, validated_data):
+        """Actualiza el producto y valida con clean()"""
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        try:
+            instance.full_clean()  # Ejecuta clean() de models.py
+        except DjangoValidationError as e:
+            raise serializers.ValidationError(e.messages if hasattr(e, 'messages') else str(e))
+        instance.save()
+        return instance
+
+
 class ProductoDisponibilidadSerializer(serializers.ModelSerializer):
     disponible = serializers.IntegerField(read_only=True)
-    categoria_display = serializers.CharField(source='get_categoria_display', read_only=True)
+    categoria_display = serializers.CharField(
+        source='get_categoria_display', read_only=True
+    )
 
     class Meta:
         model = Producto
         fields = (
-            'id','nombre','categoria','categoria_display','precio',
-            'stock','stock_reservado','disponible'
+            'id', 'nombre', 'categoria', 'categoria_display', 'precio',
+            'stock', 'stock_reservado', 'disponible'
         )

@@ -1,4 +1,4 @@
-// src/pages/Rentals.jsx
+// src/pages/Rentals.jsx//
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import Layout from "../components/Layout";
@@ -67,14 +67,14 @@ const GARANTIA_COLORS = {
   aplicada: { color: "#E53935", label: "APLICADA" },
 };
 
-const ITEMS_PER_PAGE = 5;
+const ITEMS_PER_PAGE = 6;
 
 // Nombre corto para la TARJETA (por seguridad)
 const shortClientName = (name) => {
   if (!name) return "—";
   const parts = String(name).trim().split(/\s+/);
   if (parts.length === 1) return parts[0];
-  return `${parts[0]} ${parts[1][0]}.`;
+return `${parts[0]} ${parts[1][0]}.`;
 };
 
 export default function Rentals() {
@@ -158,11 +158,11 @@ export default function Rentals() {
   
   useEffect(() => {
     if (location.state?.created) {
-      pushToast("success", `Alquiler #${location.state.id} creado.`);
+pushToast("success", `Alquiler #${location.state.id} creado.`);
       window.history.replaceState({}, document.title);
     }
     if (location.state?.updated) {
-      pushToast("success", `Alquiler #${location.state.id} actualizado.`);
+pushToast("success", `Alquiler #${location.state.id} actualizado.`);
       window.history.replaceState({}, document.title);
     }
   }, [location.state]);
@@ -209,9 +209,9 @@ export default function Rentals() {
   const paginatedData = filtered.slice(startIndex, endIndex);
 
   const onDelete = async (id) => {
-    if (!window.confirm(`¿Eliminar alquiler #${id}?`)) return;
+if (!window.confirm(`¿Eliminar alquiler #${id}?`)) return;
     try {
-      await axios.delete(`/api/alquileres/${id}/`);
+await axios.delete(`/api/alquileres/${id}/`);
       pushToast("success", "Alquiler eliminado.");
       fetchList();
     } catch (e) {
@@ -228,12 +228,12 @@ export default function Rentals() {
     setLoadingResumen(true);
     try {
       // 🔥 PASO 1: Obtener datos FRESCOS del alquiler desde el backend
-      const { data: alquilerFresco } = await axios.get(`/api/alquileres/${row.id}/`);
+const { data: alquilerFresco } = await axios.get(`/api/alquileres/${row.id}/`);
       
       console.log("🔄 Recargando datos frescos del alquiler #" + row.id);
       
       // 🔥 PASO 2: Obtener resumen actualizado
-      const { data: resumenData } = await axios.get(`/api/alquileres/${row.id}/resumen/`);
+const { data: resumenData } = await axios.get(`/api/alquileres/${row.id}/resumen/`);
       
       console.log("📊 Datos actualizados:", {
         total_pagos: alquilerFresco.total_pagos,
@@ -706,7 +706,8 @@ export default function Rentals() {
           )}
 
           {/* LISTA DE CARDS */}
-          <div style={{ display: "grid", gap: 16 }}>
+        {/* LISTA DE CARDS */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(500px, 1fr))", gap: 16 }}>
             {!loading &&
               showData &&
               paginatedData.map((r) => {
@@ -970,7 +971,7 @@ export default function Rentals() {
                         </div>
                       </div>
 
-                      {/* Acciones */}
+                     {/* Acciones */}
                       <div
                         style={{
                           display: "flex",
@@ -1038,36 +1039,7 @@ export default function Rentals() {
                         >
                           <Eye size={13} /> Resumen
                         </button>
-                        <button
-                          style={{
-                            background: "#FAFAFA",
-                            border: "1px solid #E0E0E0",
-                            color: "#E53935",
-                            padding: "8px 14px",
-                            borderRadius: 8,
-                            fontSize: 13,
-                            fontWeight: 600,
-                            cursor: "pointer",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 6,
-                            transition: "all 0.2s",
-                            marginLeft: "auto",
-                          }}
-                          onClick={() => onDelete(r.id)}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.background = "#E53935";
-                            e.currentTarget.style.borderColor = "#E53935";
-                            e.currentTarget.style.color = "#fff";
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.background = "#FAFAFA";
-                            e.currentTarget.style.borderColor = "#E0E0E0";
-                            e.currentTarget.style.color = "#E53935";
-                          }}
-                        >
-                          <Trash2 size={13} /> Borrar
-                        </button>
+                       
                       </div>
                     </div>
                   </div>
@@ -1464,7 +1436,7 @@ export default function Rentals() {
                     </div>
                   </div>
 
-                  {/* 🔥🔥🔥 STATS CARDS - SECCIÓN CORREGIDA 🔥🔥🔥 */}
+                  {/* STATS CARDS */}
                   <div
                     style={{
                       display: "grid",
@@ -1639,13 +1611,13 @@ export default function Rentals() {
                       </div>
                     </div>
 
-                    {/* 🔥 NUEVO: Garantía - Mostrar según estado */}
+                    {/* Garantía - Mostrar según estado */}
                     <div
                       style={{
                         background:
                           resumen.resumenData.garantia_estado === "devuelta"
-                            ? "linear-gradient(135deg, #81C784 0%, #66BB6A 100%)" // Verde si devuelta
-                            : "linear-gradient(135deg, #81D4FA 0%, #4FC3F7 100%)", // Azul si cobrada
+                            ? "linear-gradient(135deg, #81C784 0%, #66BB6A 100%)"
+                            : "linear-gradient(135deg, #81D4FA 0%, #4FC3F7 100%)",
                         padding: 20,
                         borderRadius: 12,
                         position: "relative",
@@ -1806,7 +1778,7 @@ export default function Rentals() {
                     )}
                   </div>
 
-                  {/* ALERTA FINALIZACIÓN */}
+{/* ALERTA FINALIZACIÓN */}
                   {resumen.resumenData.puede_finalizar && (
                     <div
                       style={{
@@ -1825,35 +1797,23 @@ export default function Rentals() {
                       />
                       <div
                         style={{
-                          fontWeight:600,
+                          fontWeight: 600,
                           color: "#43A047",
                           marginBottom: 4,
                         }}
                       >
                         Listo para finalizar
                       </div>
-                      <div
-                        style={{ fontSize: 13, color: "#757575" }}
-                      >
-                        Este alquiler puede finalizarse desde el detalle
-                        del pedido.
+                      <div style={{ fontSize: 13, color: "#757575" }}>
+                        El alquiler está completo y puede ser finalizado
                       </div>
                     </div>
                   )}
                 </>
               ) : (
-                <div
-                  style={{
-                    padding: 40,
-                    textAlign: "center",
-                    color: "#E53935",
-                  }}
-                >
-                  <AlertCircle size={48} style={{ marginBottom: 16 }} />
-                  <div style={{ fontSize: 16, fontWeight: 600 }}>
-                    No se pudo cargar el resumen
-                  </div>
-                </div>
+                <p style={{ textAlign: "center", color: "#757575" }}>
+                  No se pudo cargar el resumen
+                </p>
               )}
             </div>
           </div>

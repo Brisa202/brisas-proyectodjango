@@ -16,24 +16,29 @@ import {
   TrendingUp,
   Search,
   Filter as FilterIcon,
+  PackageCheck,  // 🔹 NUEVO: para entregas
+  PackageX,      // 🔹 NUEVO: para retiros 
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 const ESTADOS = [
-  { value: "todos",        label: "Todos",        color: "#64748b" },
   { value: "pendiente",    label: "Pendiente",    color: "#f59e0b" },
-  { value: "en_camino",    label: "En camino",    color: "#3b82f6" },
   { value: "entregado",    label: "Entregado",    color: "#10b981" },
   { value: "no_entregado", label: "No entregado", color: "#ef4444" },
   { value: "cancelado",    label: "Cancelado",    color: "#6b7280" },
+];
+
+// 🔹 NUEVO: Tipos de operación
+const TIPOS_OPERACION = [
+  { value: "todos",    label: "Todos",    color: "#64748b", icon: null },
+  { value: "entrega",  label: "Entregas", color: "#10b981", icon: PackageCheck },
+  { value: "retiro",   label: "Retiros",  color: "#f59e0b", icon: PackageX },
 ];
 
 const getEstadoConfig = (estado) => {
   switch (estado) {
     case "pendiente":
       return { color: "#f59e0b", bg: "#fef3c7", icon: Clock,       label: "Pendiente" };
-    case "en_camino":
-      return { color: "#3b82f6", bg: "#dbeafe", icon: Truck,       label: "En camino" };
     case "entregado":
       return { color: "#10b981", bg: "#d1fae5", icon: CheckCircle2, label: "Entregado" };
     case "no_entregado":
@@ -45,12 +50,44 @@ const getEstadoConfig = (estado) => {
   }
 };
 
+// 🔹 NUEVO: Función para obtener config del tipo de operación
+const getTipoOperacionConfig = (tipo) => {
+  switch (tipo) {
+    case "entrega":
+      return { 
+        color: "#10b981", 
+        bg: "#d1fae5", 
+        icon: PackageCheck, 
+        label: "Entrega",
+        emoji: "📦"
+      };
+    case "retiro":
+      return { 
+        color: "#f59e0b", 
+        bg: "#fef3c7", 
+        icon: PackageX, 
+        label: "Retiro",
+        emoji: "🔄"
+      };
+    default:
+      return { 
+        color: "#64748b", 
+        bg: "#f1f5f9", 
+        icon: PackageCheck, 
+        label: "Operación",
+        emoji: "📋"
+      };
+  }
+};
+
 /* =========================================================
-   TARJETA DE ENTREGA (PRIVACIDAD: no muestra dirección / nombre)
+   TARJETA DE ENTREGA/RETIRO (ACTUALIZADA)
    ========================================================= */
 function EntregaCard({ entrega, onView, onDelete, onMap, isAdmin }) {
   const estadoConfig = getEstadoConfig(entrega.estado_entrega);
+  const tipoConfig = getTipoOperacionConfig(entrega.tipo_operacion); // 🔹 NUEVO
   const IconoEstado = estadoConfig.icon;
+  const IconoTipo = tipoConfig.icon; // 🔹 NUEVO
 
   const fecha = new Date(entrega.fecha_hora_entrega);
   const hora = fecha.toLocaleTimeString("es-AR", {
@@ -159,6 +196,25 @@ function EntregaCard({ entrega, onView, onDelete, onMap, isAdmin }) {
         </div>
       </div>
 
+      {/* 🔹 NUEVO: Badge de tipo de operación */}
+      <div
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+          background: tipoConfig.bg,
+          color: tipoConfig.color,
+          padding: "6px 12px",
+          borderRadius: 12,
+          fontSize: 12,
+          fontWeight: 600,
+          marginBottom: 12,
+        }}
+      >
+        {IconoTipo && <IconoTipo size={14} />}
+        {tipoConfig.emoji} {tipoConfig.label}
+      </div>
+
       {/* Info principal (sin datos sensibles) */}
       <div style={{ marginBottom: 16 }}>
         <div
@@ -169,7 +225,7 @@ function EntregaCard({ entrega, onView, onDelete, onMap, isAdmin }) {
             marginBottom: 4,
           }}
         >
-          Entrega #{entregaId}
+          {tipoConfig.label} #{entregaId}
         </div>
         <div
           style={{
@@ -177,7 +233,7 @@ function EntregaCard({ entrega, onView, onDelete, onMap, isAdmin }) {
             color: "#64748b",
           }}
         >
-          Detalles completos (dirección y responsable) solo al abrir la entrega.
+          Detalles completos (dirección y responsable) solo al abrir la operación.
         </div>
       </div>
 
@@ -264,7 +320,7 @@ function EntregaCard({ entrega, onView, onDelete, onMap, isAdmin }) {
 }
 
 /* =========================================================
-   VISTA AGENDA
+   VISTA AGENDA (sin cambios necesarios)
    ========================================================= */
 function AgendaView({ entregas, onView, onDelete, onMap, isAdmin }) {
   const entregasPorFecha = useMemo(() => {
@@ -332,9 +388,8 @@ function AgendaView({ entregas, onView, onDelete, onMap, isAdmin }) {
     </div>
   );
 }
-
 /* =========================================================
-   COMPONENTE PRINCIPAL (ESTILO EMPLOYEES)
+   COMPONENTE PRINCIPAL
    ========================================================= */
 export default function Entregas() {
   const navigate = useNavigate();
@@ -342,6 +397,7 @@ export default function Entregas() {
 
   const [items, setItems] = useState([]);
   const [estadoFiltro, setEstadoFiltro] = useState("todos");
+  const [tipoOperacionFiltro, setTipoOperacionFiltro] = useState("todos"); // 🔹 NUEVO
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
@@ -351,32 +407,46 @@ export default function Entregas() {
 
   const [mapEntrega, setMapEntrega] = useState(null);
 
-  // Estadísticas por estado (para mostrar contadores en las pastillas)
+  // 🔹 ACTUALIZADO: Estadísticas que incluyen tipo de operación
   const stats = useMemo(() => {
     const base = {
       total: items.length,
       pendiente: 0,
-      en_camino: 0,
       entregado: 0,
       no_entregado: 0,
       cancelado: 0,
+      // Nuevas estadísticas por tipo
+      entregas: 0,
+      retiros: 0,
     };
 
     items.forEach((e) => {
+      // Contar por estado
       if (e.estado_entrega && base.hasOwnProperty(e.estado_entrega)) {
         base[e.estado_entrega] += 1;
+      }
+      
+      // Contar por tipo de operación
+      if (e.tipo_operacion === 'entrega') {
+        base.entregas += 1;
+      } else if (e.tipo_operacion === 'retiro') {
+        base.retiros += 1;
       }
     });
 
     return base;
   }, [items]);
 
+  // 🔹 ACTUALIZADO: Fetch con filtro de tipo de operación
   const fetchData = async () => {
     try {
       setLoading(true);
       setErr("");
       const params = {};
+      
       if (estadoFiltro !== "todos") params.estado = estadoFiltro;
+      if (tipoOperacionFiltro !== "todos") params.tipo_operacion = tipoOperacionFiltro; // 🔹 NUEVO
+      
       const { data } = await axios.get("/api/entregas/", { params });
       setItems(Array.isArray(data) ? data : data.results || []);
     } catch (error) {
@@ -390,14 +460,14 @@ export default function Entregas() {
   useEffect(() => {
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [estadoFiltro]);
+  }, [estadoFiltro, tipoOperacionFiltro]); // 🔹 AGREGADO tipoOperacionFiltro
 
   // Mostrar lista cuando hay filtros/búsqueda o "Más recientes"
   useEffect(() => {
-    if (search.trim() || estadoFiltro !== "todos" || filtroRecientes) {
+    if (search.trim() || estadoFiltro !== "todos" || tipoOperacionFiltro !== "todos" || filtroRecientes) {
       setMostrarLista(true);
     }
-  }, [search, estadoFiltro, filtroRecientes]);
+  }, [search, estadoFiltro, tipoOperacionFiltro, filtroRecientes]); // 🔹 AGREGADO tipoOperacionFiltro
 
   // Más recientes (top 20)
   const recientes = useMemo(() => {
@@ -411,7 +481,7 @@ export default function Entregas() {
       .slice(0, 20);
   }, [items, filtroRecientes]);
 
-  // Filtro por búsqueda + estado
+  // Filtro por búsqueda + estado + tipo
   const filtrados = useMemo(() => {
     const base = filtroRecientes ? recientes : items;
     const q = search.trim().toLowerCase();
@@ -423,7 +493,9 @@ export default function Entregas() {
       const alq = e.alquiler
         ? `#${e.alquiler.id} ${e.alquiler.cliente || ""}`.toLowerCase()
         : "";
-      return dir.includes(q) || idtxt.includes(q) || alq.includes(q);
+      const tipo = (e.tipo_operacion || "").toLowerCase(); // 🔹 NUEVO
+      
+      return dir.includes(q) || idtxt.includes(q) || alq.includes(q) || tipo.includes(q);
     });
   }, [items, recientes, filtroRecientes, search]);
 
@@ -433,7 +505,7 @@ export default function Entregas() {
 
   const handleDelete = async (id) => {
     if (!isAdmin) return;
-    if (!window.confirm("¿Borrar esta entrega?")) return;
+    if (!window.confirm("¿Borrar esta entrega/retiro?")) return;
 
     try {
       await axios.delete(`/api/entregas/${id}/`);
@@ -451,26 +523,10 @@ export default function Entregas() {
 
   const closeMap = () => setMapEntrega(null);
 
-  // Si querés que solo admin vea Entregas, descomentá esto:
-  /*
-  if (!isAdmin) {
-    return (
-      <Layout>
-        <div className="card">
-          <h3>Acceso restringido</h3>
-          <p className="muted">
-            Solo los administradores pueden ver y gestionar entregas.
-          </p>
-        </div>
-      </Layout>
-    );
-  }
-  */
-
   return (
     <Layout>
       <div className="card">
-        {/* HEADER AL ESTILO EMPLOYEES */}
+        {/* HEADER */}
         <div
           style={{
             display: "flex",
@@ -490,9 +546,9 @@ export default function Entregas() {
                 color: "#111",
               }}
             >
-              Entregas
+              Entregas y Retiros
             </h3>
-            <p className="muted">Gestión eficiente y privada de entregas</p>
+            <p className="muted">Gestión eficiente y privada de entregas y retiros</p>
           </div>
 
           <div
@@ -504,7 +560,7 @@ export default function Entregas() {
               justifyContent: "flex-end",
             }}
           >
-            {/* Buscador estilo Employees */}
+            {/* Buscador */}
             <div
               style={{
                 display: "flex",
@@ -532,7 +588,7 @@ export default function Entregas() {
               />
             </div>
 
-            {/* Botón nueva entrega, igual estilo al de empleados */}
+            {/* Botón nueva entrega */}
             {isAdmin && (
               <button
                 onClick={() => navigate("/entregas/nueva")}
@@ -551,175 +607,222 @@ export default function Entregas() {
                   whiteSpace: "nowrap",
                 }}
               >
-                <Plus size={16} /> Nueva entrega
+                <Plus size={16} /> Nueva entrega/retiro
               </button>
             )}
           </div>
         </div>
+{/* 🔹 BARRA DE FILTROS - DOS FILAS */}
+<div
+  style={{
+    display: "flex",
+    flexDirection: "column",
+    gap: 12,
+    marginBottom: 20,
+    padding: "16px 20px",
+    background: "linear-gradient(135deg, #FFFBF0 0%, #FFF5E1 100%)",
+    borderRadius: 8,
+    border: "1px solid #FFE4A3",
+  }}
+>
+  {/* ========== PRIMERA FILA: Más recientes + Todos + Entregas + Retiros ========== */}
+  <div
+    style={{
+      display: "flex",
+      gap: 12,
+      alignItems: "center",
+      flexWrap: "wrap",
+    }}
+  >
+    {/* Más recientes */}
+    <button
+      onClick={() => {
+        const next = !filtroRecientes;
+        setFiltroRecientes(next);
+        if (next) {
+          setEstadoFiltro("todos");
+          setTipoOperacionFiltro("todos");
+        }
+      }}
+      style={{
+        padding: "10px 20px",
+        borderRadius: 24,
+        border: filtroRecientes
+          ? "2px solid #DEB887"
+          : "1px solid #FFE4A3",
+        background: filtroRecientes
+          ? "linear-gradient(135deg, #FFF4D6 0%, #FFE8B3 100%)"
+          : "#FFF9E6",
+        color: filtroRecientes ? "#8B4513" : "#C77C2A",
+        cursor: "pointer",
+        fontSize: 14,
+        fontWeight: 500,
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        transition: "all 0.2s",
+        boxShadow: filtroRecientes
+          ? "0 4px 12px rgba(222,184,135,0.25)"
+          : "none",
+      }}
+    >
+      <TrendingUp size={16} />
+      Más recientes
+    </button>
 
-        {/* BARRA DE FILTROS (COPIADA DE EMPLOYEES) */}
-        <div
+    {/* Filtros por tipo de operación */}
+    {TIPOS_OPERACION.map((tipo) => {
+      const active = tipoOperacionFiltro === tipo.value;
+      const IconoTipo = tipo.icon;
+      const count = tipo.value === "entrega" ? stats.entregas : stats.retiros;
+
+      return (
+        <button
+          key={tipo.value}
+          onClick={() => {
+            setTipoOperacionFiltro(tipo.value);
+            setFiltroRecientes(false);
+          }}
           style={{
+            padding: "10px 20px",
+            borderRadius: 24,
+            border: active
+              ? "2px solid #DEB887"
+              : "1px solid #FFE4A3",
+            background: active
+              ? "linear-gradient(135deg, #FFF4D6 0%, #FFE8B3 100%)"
+              : "#FFFFFF",
+            color: active ? "#8B4513" : "#A0522D",
+            cursor: "pointer",
+            fontSize: 14,
+            fontWeight: 500,
             display: "flex",
-            gap: 12,
-            marginBottom: 20,
-            padding: "16px 20px",
-            background: "linear-gradient(135deg, #FFFBF0 0%, #FFF5E1 100%)",
-            borderRadius: 8,
-            flexWrap: "wrap",
             alignItems: "center",
-            border: "1px solid #FFE4A3",
+            gap: 8,
+            transition: "all 0.2s",
+            boxShadow: active
+              ? "0 4px 12px rgba(222,184,135,0.25)"
+              : "none",
           }}
         >
-          {/* Más recientes */}
-          <button
-            onClick={() => {
-              const next = !filtroRecientes;
-              setFiltroRecientes(next);
-              if (next) {
-                // si activás "Más recientes", volvés a 'todos'
-                setEstadoFiltro("todos");
-              }
-            }}
-            style={{
-              padding: "10px 20px",
-              borderRadius: 24,
-              border: filtroRecientes
-                ? "2px solid #DEB887"
-                : "1px solid #FFE4A3",
-              background: filtroRecientes
-                ? "linear-gradient(135deg, #FFF4D6 0%, #FFE8B3 100%)"
-                : "#FFF9E6",
-              color: filtroRecientes ? "#8B4513" : "#C77C2A",
-              cursor: "pointer",
-              fontSize: 14,
-              fontWeight: 500,
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              transition: "all 0.2s",
-              boxShadow: filtroRecientes
-                ? "0 4px 12px rgba(222,184,135,0.25)"
-                : "none",
-            }}
-          >
-            <TrendingUp size={16} />
-            Más recientes
-          </button>
+          {IconoTipo && <IconoTipo size={16} />}
+          {tipo.label}
+          <span style={{ fontSize: 12, opacity: 0.8 }}>
+            ({count})
+          </span>
+        </button>
+      );
+    })}
 
-          <div
-            style={{ width: 1, background: "#FFE4A3", margin: "0 4px" }}
-          />
+    {/* Refrescar */}
+    <button
+      onClick={fetchData}
+      style={{
+        padding: "10px",
+        borderRadius: 12,
+        border: "1px solid #FFE4A3",
+        background: "#FFFFFF",
+        color: "#A0522D",
+        cursor: "pointer",
+        display: "flex",
+        alignItems: "center",
+        marginLeft: "auto",
+      }}
+    >
+      <RefreshCw size={18} />
+    </button>
+  </div>
 
-          {/* Botones por estado, estilo pastillas como Employees */}
-          {ESTADOS.map((estado) => {
-            const active = estadoFiltro === estado.value;
-            let count = "";
+  {/* ========== SEGUNDA FILA: Estados + Limpiar ========== */}
+  <div
+    style={{
+      display: "flex",
+      gap: 12,
+      alignItems: "center",
+      flexWrap: "wrap",
+    }}
+  >
+    {/* Botones por estado */}
+    {ESTADOS.map((estado) => {
+      const active = estadoFiltro === estado.value;
+      const count = stats[estado.value] || 0;
 
-            if (estado.value === "todos") {
-              count = stats.total;
-            } else if (stats.hasOwnProperty(estado.value)) {
-              count = stats[estado.value];
-            }
+      return (
+        <button
+          key={estado.value}
+          onClick={() => {
+            setEstadoFiltro(estado.value);
+            setFiltroRecientes(false);
+          }}
+          style={{
+            padding: "10px 20px",
+            borderRadius: 24,
+            border: active
+              ? "2px solid #DEB887"
+              : "1px solid #FFE4A3",
+            background: active
+              ? "linear-gradient(135deg, #FFF4D6 0%, #FFE8B3 100%)"
+              : "#FFFFFF",
+            color: active ? "#8B4513" : "#A0522D",
+            cursor: "pointer",
+            fontSize: 14,
+            fontWeight: 500,
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            transition: "all 0.2s",
+            boxShadow: active
+              ? "0 4px 12px rgba(222,184,135,0.25)"
+              : "none",
+          }}
+        >
+          {estado.label}
+          <span style={{ fontSize: 12, opacity: 0.8 }}>
+            ({count})
+          </span>
+        </button>
+      );
+    })}
 
-            return (
-              <button
-                key={estado.value}
-                onClick={() => {
-                  setEstadoFiltro(estado.value);
-                  setFiltroRecientes(false);
-                }}
-                style={{
-                  padding: "10px 20px",
-                  borderRadius: 24,
-                  border: active
-                    ? "2px solid #DEB887"
-                    : "1px solid #FFE4A3",
-                  background: active
-                    ? "linear-gradient(135deg, #FFF4D6 0%, #FFE8B3 100%)"
-                    : "#FFFFFF",
-                  color: active ? "#8B4513" : "#A0522D",
-                  cursor: "pointer",
-                  fontSize: 14,
-                  fontWeight: 500,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  transition: "all 0.2s",
-                  boxShadow: active
-                    ? "0 4px 12px rgba(222,184,135,0.25)"
-                    : "none",
-                }}
-              >
-                {estado.label}
-                {count !== "" && (
-                  <span
-                    style={{
-                      fontSize: 12,
-                      opacity: 0.8,
-                    }}
-                  >
-                    ({count})
-                  </span>
-                )}
-              </button>
-            );
-          })}
+    {/* Botón limpiar filtros */}
+    {(estadoFiltro !== "todos" ||
+      tipoOperacionFiltro !== "todos" ||
+      filtroRecientes ||
+      search.trim()) && (
+      <button
+        onClick={() => {
+          setEstadoFiltro("todos");
+          setTipoOperacionFiltro("todos");
+          setFiltroRecientes(false);
+          setSearch("");
+          setMostrarLista(false);
+        }}
+        style={{
+          padding: "10px 20px",
+          borderRadius: 24,
+          border: "2px solid #fecaca",
+          background: "#fff",
+          color: "#ef4444",
+          fontWeight: 600,
+          fontSize: 14,
+          cursor: "pointer",
+          transition: "all 0.25s ease",
+        }}
+      >
+        Limpiar filtros
+      </button>
+    )}
+  </div>
+</div>
 
-          {/* Refrescar */}
-          <button
-            onClick={fetchData}
-            style={{
-              padding: "10px",
-              borderRadius: 12,
-              border: "1px solid #FFE4A3",
-              background: "#FFFFFF",
-              color: "#A0522D",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              marginLeft: "auto",
-            }}
-          >
-            <RefreshCw size={18} />
-          </button>
-
-          {(estadoFiltro !== "todos" ||
-            filtroRecientes ||
-            search.trim()) && (
-            <button
-              onClick={() => {
-                setEstadoFiltro("todos");
-                setFiltroRecientes(false);
-                setSearch("");
-                setMostrarLista(false);
-              }}
-              style={{
-                padding: "10px 20px",
-                borderRadius: 24,
-                border: "2px solid #fecaca",
-                background: "#fff",
-                color: "#ef4444",
-                fontWeight: 600,
-                fontSize: 14,
-                cursor: "pointer",
-                marginLeft: 8,
-                transition: "all 0.25s ease",
-              }}
-            >
-              Limpiar filtros
-            </button>
-          )}
-        </div>
-
-        {/* CONTENIDO (copiando estructura de Employees) */}
+        {/* CONTENIDO */}
         <div>
           {loading && (
             <p
               className="muted"
               style={{ textAlign: "center", padding: 40 }}
             >
-              Cargando entregas…
+              Cargando entregas y retiros…
             </p>
           )}
 
@@ -736,7 +839,7 @@ export default function Entregas() {
             </p>
           )}
 
-          {/* Mensaje sin filtros (igual idea que Employees) */}
+          {/* Mensaje sin filtros */}
           {!loading && !err && !mostrarLista && (
             <div
               style={{
@@ -759,7 +862,7 @@ export default function Entregas() {
                   fontSize: 20,
                 }}
               >
-                Usa los filtros o el buscador para ver entregas
+                Usa los filtros o el buscador para ver entregas/retiros
               </h3>
               <p
                 style={{
@@ -768,7 +871,7 @@ export default function Entregas() {
                   marginBottom: 20,
                 }}
               >
-                Selecciona &quot;Más recientes&quot; o filtrá por estado
+                Selecciona &quot;Más recientes&quot;, filtrá por tipo o estado
                 para comenzar.
               </p>
               <button
@@ -788,7 +891,7 @@ export default function Entregas() {
                 }}
               >
                 <TrendingUp size={18} />
-                Ver entregas más recientes
+                Ver más recientes
               </button>
             </div>
           )}
@@ -798,7 +901,7 @@ export default function Entregas() {
               className="muted"
               style={{ textAlign: "center", padding: 40 }}
             >
-              No se encontraron entregas con los filtros aplicados.
+              No se encontraron entregas/retiros con los filtros aplicados.
             </p>
           )}
 
@@ -868,7 +971,7 @@ export default function Entregas() {
                   margin: 0,
                 }}
               >
-                📍 Ubicación entrega #{mapEntrega.id}
+                📍 Ubicación {mapEntrega.tipo_operacion === 'retiro' ? 'retiro' : 'entrega'} #{mapEntrega.id}
               </h3>
               <button
                 onClick={closeMap}
@@ -914,6 +1017,3 @@ export default function Entregas() {
     </Layout>
   );
 }
-
-
-

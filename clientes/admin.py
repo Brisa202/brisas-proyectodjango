@@ -1,7 +1,5 @@
 from django.contrib import admin
 from .models import Cliente
-
-
 class AutoAdmin(admin.ModelAdmin):
     list_per_page = 25
 

@@ -100,6 +100,14 @@ class CajaViewSet(viewsets.ModelViewSet):
                 'resumen': {'ingresos': 0, 'egresos': 0, 'balance': 0}
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
     
+    # ✅ NUEVO ENDPOINT PARA HISTORIAL DE CAJAS
+    @action(detail=False, methods=['get'])
+    def historial(self, request):
+        """Obtiene todas las cajas cerradas para el historial"""
+        cajas_cerradas = Caja.objects.filter(estado='CERRADA').order_by('-fecha_cierre')
+        serializer = self.get_serializer(cajas_cerradas, many=True)
+        return Response(serializer.data)
+    
     def create(self, request, *args, **kwargs):
         """Crear/abrir una nueva caja"""
         try:

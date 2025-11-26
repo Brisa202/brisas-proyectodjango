@@ -1,4 +1,4 @@
-# dashboard/views.py
+# dashboard/views.py 
 from django.utils import timezone
 from django.db.models import Sum, Q, Count
 from django.db.models.functions import TruncDate
@@ -416,3 +416,38 @@ class PaymentsFlowChartView(APIView):
             "total_ingresos": total_ingresos_general,
             "total_egresos": total_egresos_general,
         })
+
+
+class DriverDeliveriesView(APIView):
+    """
+    Entregas asignadas al chofer actual
+    Solo para usuarios con rol 'chofer'
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        
+        # Verificar que el usuario sea chofer
+        if not hasattr(user, 'role') or user.role != 'chofer':
+            return Response({
+                "error": "Solo los choferes pueden acceder a este endpoint"
+            }, status=403)
+        
+        # Importar el modelo y serializer de Entrega
+        from entregas.models import Entrega
+        from entregas.serializers import EntregaSerializer
+        
+        # Filtrar entregas asignadas al chofer con estado pendiente o en_camino
+        entregas = Entrega.objects.filter(
+            responsable_principal__usuario=user,
+            estado_entrega__in=['pendiente', 'en_camino']
+        ).select_related(
+            'alquiler',
+            'alquiler__cliente_fk',
+            'responsable_principal'
+        ).order_by('-fecha_hora_entrega', '-id')
+        
+        serializer = EntregaSerializer(entregas, many=True)
+        
+        return Response(serializer.data)

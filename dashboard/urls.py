@@ -6,6 +6,7 @@ from .views import (
     PaymentDistributionView,
     PaymentsFlowChartView,      # 👈 nombre correcto de la vista
     DashboardStatsExtendedView,
+    DriverDeliveriesView,
 )
 
 urlpatterns = [
@@ -20,5 +21,8 @@ urlpatterns = [
 
     # Estadísticas extendidas
     path('metrics/extended/', DashboardStatsExtendedView.as_view(), name='metrics-extended'),
+
+    # Entregas del chofer
+    path('driver/deliveries/', DriverDeliveriesView.as_view(), name='driver-deliveries'),
 ]
 

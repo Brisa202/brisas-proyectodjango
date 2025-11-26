@@ -23,13 +23,10 @@ export default function ProductCreate() {
   const [imagenUrl, setImagenUrl] = useState('');
   const [activo, setActivo] = useState(true);
 
-  // solo lectura (cuando edita)
   const [stockReservado, setStockReservado] = useState(0);
   const [stockDisponible, setStockDisponible] = useState(0);
 
-  // para detectar cambios en edición
   const [initialData, setInitialData] = useState(null);
-
   const [loading, setLoading] = useState(false);
   const [errs, setErrs] = useState({});
 
@@ -74,7 +71,7 @@ export default function ProductCreate() {
   }, [id, isEdit]);
 
   // ==============================
-  // Detectar cambios (como EmployeeCreate)
+  // Detectar cambios (edición)
   // ==============================
   const editForm = useMemo(
     () => ({
@@ -94,7 +91,7 @@ export default function ProductCreate() {
     return JSON.stringify(editForm) !== JSON.stringify(initialData);
   }, [isEdit, editForm, initialData]);
 
-  // ¿Hay algo escrito en el alta?
+  // ¿Hay datos en el alta?
   const createHasData = useMemo(() => {
     if (isEdit) return false;
     return (
@@ -108,7 +105,7 @@ export default function ProductCreate() {
   }, [isEdit, nombre, descripcion, categoria, precio, stock, imagenUrl]);
 
   // ==============================
-  // Validación
+  // Validación frontal
   // ==============================
   const validate = () => {
     const e = {};
@@ -132,12 +129,11 @@ export default function ProductCreate() {
   };
 
   // ==============================
-  // Volver / Cancelar (misma lógica que EmployeeCreate)
+  // Volver / Cancelar
   // ==============================
   const handleBack = async (e) => {
     if (e) e.preventDefault();
 
-    // Alta
     if (!isEdit) {
       if (!createHasData) {
         navigate('/productos');
@@ -157,7 +153,6 @@ export default function ProductCreate() {
       return;
     }
 
-    // Edición
     if (!isEditDirty) {
       navigate('/productos');
       return;
@@ -224,7 +219,6 @@ export default function ProductCreate() {
             state: { created: true, name: nombre },
           });
         } else {
-          // reset al crear otro
           setNombre('');
           setDescripcion('');
           setCategoria('vajilla');
@@ -248,17 +242,34 @@ export default function ProductCreate() {
         });
       }
     } catch (err) {
-      const m = err?.response?.data
-        ? JSON.stringify(err.response.data)
-        : err.message;
-      await error({ title: 'Operación fallida', message: m });
+      // 🔴 Extraer mensaje del error del backend
+      let errorMsg = 'Error desconocido';
+
+      if (err?.response?.data?.detail) {
+        // Error general del backend (incluye nombre duplicado)
+        errorMsg = err.response.data.detail;
+      } else if (err?.response?.data?.nombre) {
+        // Error específico del campo 'nombre'
+        const msgs = err.response.data.nombre;
+        errorMsg = Array.isArray(msgs) ? msgs[0] : msgs;
+      } else if (err?.response?.data) {
+        // Otros errores del serializer
+        errorMsg = JSON.stringify(err.response.data);
+      } else if (err?.message) {
+        errorMsg = err.message;
+      }
+
+      await error({
+        title: 'Operación fallida',
+        message: errorMsg,
+      });
     } finally {
       setLoading(false);
     }
   };
 
   // ==============================
-  // Botón deshabilitado (igual lógica)
+  // Botón deshabilitado
   // ==============================
   const isSubmitDisabled =
     loading ||
@@ -284,7 +295,6 @@ export default function ProductCreate() {
   return (
     <Layout>
       <div className="card form-wrapper">
-        {/* Header superior (diseño igual) */}
         <div className="form-header-top">
           <a href="#" onClick={handleBack} className="back-btn">
             <ArrowLeft size={18} />
@@ -335,7 +345,7 @@ export default function ProductCreate() {
               className={`input textarea ${
                 errs.descripcion ? 'input-error' : ''
               }`}
-            rows={3}
+              rows={3}
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               aria-label="Descripción del producto"
@@ -373,7 +383,7 @@ export default function ProductCreate() {
             {errs.stock && <p className="text-error">{errs.stock}</p>}
           </div>
 
-          {/* Reservado / disponible solo en edición */}
+          {/* Reservado / disponible (solo en edición) */}
           {isEdit && (
             <>
               <div className="info-box">
@@ -439,7 +449,7 @@ export default function ProductCreate() {
         </form>
       </div>
 
-      {/* ESTILOS INLINE PARA EL FORM (sin cambios de diseño) */}
+      {/* ESTILOS INLINE */}
       <style>{`
         .form-wrapper {
           padding: 32px;
@@ -629,5 +639,3 @@ export default function ProductCreate() {
     </Layout>
   );
 }
-
-

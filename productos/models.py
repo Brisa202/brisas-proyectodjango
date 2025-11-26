@@ -1,6 +1,8 @@
+# productos/models.py
 from django.db import models
 from django.core.exceptions import ValidationError
 from django.db.models import Sum, Q
+
 
 class Producto(models.Model):
     CATEGORIAS = (
@@ -19,7 +21,7 @@ class Producto(models.Model):
 
     # Stock y reservas
     stock = models.PositiveIntegerField(default=0)
-    stock_reservado = models.PositiveIntegerField(default=0)   # 👈 ya lo tenías
+    stock_reservado = models.PositiveIntegerField(default=0)
 
     imagen_url = models.URLField(blank=True)
     activo = models.BooleanField(default=True)
@@ -27,12 +29,29 @@ class Producto(models.Model):
 
     # ---------- Validaciones y reglas ----------
     def clean(self):
+        # 🔴 VALIDACIÓN: nombre exacto duplicado
+        if not self.nombre or not self.nombre.strip():
+            raise ValidationError("El nombre del producto es obligatorio.")
+
+        nombre_exacto = self.nombre.strip()
+        
+        # Buscar otros productos con el MISMO nombre (case-sensitive, exacto)
+        query = Producto.objects.filter(nombre=nombre_exacto)
+        
+        # Si es edición, excluir el producto actual
+        if self.pk:
+            query = query.exclude(pk=self.pk)
+
+        if query.exists():
+            raise ValidationError(
+                f"Ya existe un producto con el nombre '{nombre_exacto}'. "
+                "Por favor, usa un nombre diferente."
+            )
+
         # No dejar números negativos ni reservado > stock
         if self.stock < 0 or self.stock_reservado < 0:
             raise ValidationError("Stock y stock reservado no pueden ser negativos.")
         if self.stock_reservado > self.stock:
-            # Puede pasar transitoriamente si movés primero reservado y luego stock.
-            # Mantenemos esta validación como protección básica.
             raise ValidationError("El stock reservado no puede superar al stock.")
 
     def delete(self, *args, **kwargs):

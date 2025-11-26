@@ -177,6 +177,18 @@ button{
   box-shadow:0 4px 12px rgba(0,0,0,.3);
 }
 
+.login-back{
+  display:block;
+  text-align:center;
+  color:#9ca3af;
+  font-size:.85rem;
+  margin:8px 0 16px;
+  transition:color .2s ease;
+}
+.login-back:hover{
+  color:var(--gold);
+}
+
 .login-title{
   margin:0 0 14px;
   text-align:center;
@@ -227,6 +239,15 @@ button{
   color:#9ca3af;
   font-size:.9rem;
 }
+
+.login-helper a{
+  color:var(--gold);
+  font-weight:600;
+}
+
+.login-helper a:hover{
+  color:#ffffff;
+}
 .remember{
   display:flex;
   gap:6px;
@@ -244,6 +265,30 @@ button{
   color:#fca5a5;
   margin-top:6px;
   font-size:.9rem;
+}
+
+.login-footer-link{
+  display:block;
+  text-align:center;
+  color:#9ca3af;
+  font-size:.85rem;
+  margin-top:20px;
+  padding-top:16px;
+  border-top:1px solid rgba(156, 163, 175, 0.2);
+  transition:color .2s ease;
+}
+.login-footer-link:hover{
+  color:var(--gold);
+}
+
+.login-success{
+  color:#86efac;
+  margin-top:6px;
+  font-size:.9rem;
+  background:rgba(5, 150, 105, 0.15);
+  padding:10px;
+  border-radius:8px;
+  border:1px solid rgba(5, 150, 105, 0.3);
 }
 
 @media (max-width: 900px){

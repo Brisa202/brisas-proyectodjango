@@ -79,22 +79,24 @@ class Caja(models.Model):
     
     # EGRESOS
     def obtener_egresos_efectivo(self):
-        """Suma todos los egresos en EFECTIVO"""
+        """Suma todos los egresos en EFECTIVO - Devuelve valor absoluto (positivo)"""
         from pagos.models import Pago
-        return Pago.objects.filter(
+        resultado = Pago.objects.filter(
             caja=self,
             sentido='EGRESO',
             metodo_pago='EFECTIVO'
         ).aggregate(total=Sum('monto'))['total'] or Decimal(0)
+        return abs(resultado)  # ✅ Siempre devuelve positivo
     
     def obtener_egresos_transferencia(self):
-        """Suma todos los egresos en TRANSFERENCIA"""
+        """Suma todos los egresos en TRANSFERENCIA - Devuelve valor absoluto (positivo)"""
         from pagos.models import Pago
-        return Pago.objects.filter(
+        resultado = Pago.objects.filter(
             caja=self,
             sentido='EGRESO',
             metodo_pago='TRANSFERENCIA'
         ).aggregate(total=Sum('monto'))['total'] or Decimal(0)
+        return abs(resultado)  # ✅ Siempre devuelve positivo
     
     def obtener_total_egresos(self):
         """Total de egresos"""
